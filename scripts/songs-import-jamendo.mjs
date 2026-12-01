@@ -1,9 +1,10 @@
-// Fills Sanga Songs with royalty-free music from Jamendo (jamendo.com), through its official API: the
-// most popular tracks for each mood (birthday, celebration, romantic, Bollywood), only ones their
-// artists allow to be downloaded, under a Creative Commons licence that allows sharing and cutting a
-// part of them (no "NoDerivatives"). Each goes into "Sanga Drive/Sanga Songs" as "Title - Artist.mp3";
-// songs already there are skipped, so it can be run again. The credits (title, artist, licence, link),
-// which the licences ask for, are written to jamendo-credits.csv.
+// Fills Sanga Songs with royalty-free music from Jamendo (jamendo.com), through its official API. Its
+// track search returns nothing for new apps, so the songs come from the playlists people made for each
+// mood (named "birthday", "party", "romantic", "bollywood", …), taken in turns from each playlist so no
+// single one fills a mood. Only tracks their artists allow to be downloaded, under a Creative Commons
+// licence that allows sharing and cutting a part of them (no "NoDerivatives"). Each goes into
+// "Sanga Drive/Sanga Songs" as "Title - Artist.mp3"; songs already there are skipped, so it can be run
+// again. The credits (title, artist, licence, link), which the licences ask for, go to jamendo-credits.csv.
 //
 //   npm run songs-import-jamendo                  (asks for the Jamendo client id)
 //   JAMENDO_CLIENT_ID=… npm run songs-import-jamendo -- romantic=60 birthday=20
@@ -15,13 +16,15 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { MAX_SONG_BYTES, songStore } from '../server/songLibrary.js';
 
-/** Mood → how many tracks, and the Jamendo tags searched for it. */
+/** Mood → how many tracks, and the playlist names searched for it. */
 export const MOODS = {
-  birthday: { n: 25, tags: 'birthday' },
-  celebration: { n: 25, tags: 'party celebration happy' },
-  romantic: { n: 40, tags: 'romantic love' },
-  bollywood: { n: 20, tags: 'bollywood indian' },
+  birthday: { n: 25, names: ['birthday'] },
+  celebration: { n: 25, names: ['party', 'celebration', 'happy'] },
+  romantic: { n: 40, names: ['romantic', 'love'] },
+  bollywood: { n: 20, names: ['bollywood', 'hindi', 'indian', 'desi', 'punjabi', 'bhangra'] },
 };
+/** Playlists looked at per name. */
+const PLAYLISTS_PER_NAME = 50;
 
 /** A licence that lets everyone share the song and use a part of it: any Creative Commons one but ND. */
 export const okLicence = (url) => /creativecommons\.org\/licenses\/(by|by-sa|by-nc|by-nc-sa)\//.test(String(url || ''));
@@ -37,23 +40,48 @@ async function getJson(url) {
   return body;
 }
 
-/** The top tracks for a mood that can be imported, most popular first. */
-export async function tracksFor(mood, { clientId, api, n, tags }) {
-  const out = [];
-  for (let offset = 0; out.length < n && offset < n * 4; offset += 50) {
-    const params = new URLSearchParams({
-      client_id: clientId, format: 'json', limit: '50', offset: String(offset), fuzzytags: tags,
-      order: 'popularity_total', audiodlformat: 'mp32', include: 'licenses',
-    });
-    const { results = [] } = await getJson(`${api}/tracks/?${params}`);
-    for (const t of results) {
-      if (out.length >= n) break;
-      if (t.audiodownload_allowed === false || !t.audiodownload || !okLicence(t.license_ccurl)) continue;
-      out.push({ mood, id: String(t.id), title: t.name, artist: t.artist_name, licence: t.license_ccurl, page: t.shareurl || `https://www.jamendo.com/track/${t.id}`, url: t.audiodownload });
-    }
-    if (results.length < 50) break;
+/** Why a track can't be brought in, or '' when it can. */
+export const unusable = (t) => (t.audiodownload_allowed === false || !t.audiodownload ? 'no download' : !okLicence(t.license_ccurl) ? 'licence' : '');
+
+/**
+ * The tracks for a mood that can be imported: from the playlists named for it, one from each playlist
+ * in turn. Also says how many were found and why the others were left out.
+ */
+export async function tracksFor(mood, { clientId, api, n, names }) {
+  const base = { client_id: clientId, format: 'json' };
+  const ids = [];
+  for (const name of names) {
+    const { results = [] } = await getJson(`${api}/playlists/?${new URLSearchParams({ ...base, limit: String(PLAYLISTS_PER_NAME), namesearch: name })}`);
+    for (const p of results) if (!ids.includes(String(p.id))) ids.push(String(p.id));
   }
-  return out;
+
+  // Each playlist's usable tracks, a few playlists at a time, until there are plenty to choose from.
+  const lists = [], why = { 'no download': 0, licence: 0 }, seen = new Set();
+  let found = 0, usable = 0, next = 0;
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    while (next < ids.length && usable < n * 3) {
+      const i = next++;
+      const { results = [] } = await getJson(`${api}/playlists/tracks/?${new URLSearchParams({ ...base, id: ids[i], audiodlformat: 'mp32' })}`);
+      const list = [];
+      for (const t of results[0]?.tracks || []) {
+        const id = String(t.id);
+        if (seen.has(id)) continue;
+        seen.add(id); found++;
+        const no = unusable(t);
+        if (no) { why[no]++; continue; }
+        list.push({ mood, id, title: t.name, artist: t.artist_name, licence: t.license_ccurl, page: t.shareurl || `https://www.jamendo.com/track/${id}`, url: t.audiodownload });
+      }
+      lists[i] = list; usable += list.length;
+    }
+  }));
+
+  const tracks = [];
+  for (let round = 0; tracks.length < n; round++) {
+    const row = lists.filter(Boolean).map((l) => l[round]).filter(Boolean);
+    if (!row.length) break;
+    tracks.push(...row.slice(0, n - tracks.length));
+  }
+  return { tracks, playlists: ids.length, found, why };
 }
 
 export async function importJamendo(env, { counts = {}, creditsFile = 'jamendo-credits.csv', log = console.log } = {}) {
@@ -64,19 +92,20 @@ export async function importJamendo(env, { counts = {}, creditsFile = 'jamendo-c
   log(`Sanga Songs: ${store.where}\n`);
   const have = new Set((await store.list()).map((f) => f.name));
 
-  // What to bring in: each mood's top tracks, each song once.
+  // What to bring in: each mood's tracks, each song once.
   const picked = [], names = new Set();
   for (const [mood, m] of Object.entries(MOODS)) {
     const n = counts[mood] ?? m.n;
     if (!n) continue;
-    const list = await tracksFor(mood, { clientId, api, n, tags: m.tags });
+    const { tracks, playlists, found, why } = await tracksFor(mood, { clientId, api, n, names: m.names });
     let fresh = 0;
-    for (const t of list) {
+    for (const t of tracks) {
       const name = fileName(t.title, t.artist);
       if (names.has(name)) continue;
       names.add(name); picked.push({ ...t, name }); fresh++;
     }
-    log(`  ${mood}: ${fresh} tracks`);
+    const left = Object.entries(why).filter(([, k]) => k).map(([w, k]) => `${k} ${w === 'licence' ? 'licence not allowed' : 'not downloadable'}`);
+    log(`  ${mood}: ${fresh} tracks (${playlists} playlists, ${found} tracks found${left.length ? `; left out: ${left.join(', ')}` : ''})`);
   }
   log('');
 

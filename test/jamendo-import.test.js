@@ -1,5 +1,6 @@
-// `npm run songs-import-jamendo`, against a fake Jamendo API: the moods' top tracks, only downloadable
-// ones under a licence that allows sharing a part, each once, into Sanga Songs, with the credits.
+// `npm run songs-import-jamendo`, against a fake Jamendo API: tracks from the playlists named for each
+// mood, taken in turns, only downloadable ones under a licence that allows sharing a part, each once,
+// into Sanga Songs, with the credits.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,14 +20,24 @@ before(async () => {
     asked.push(u);
     if (u.pathname.startsWith('/dl/')) return res.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end('mp3 ' + u.pathname);
     if (u.searchParams.get('client_id') !== 'test-client') return res.writeHead(200).end(JSON.stringify({ headers: { status: 'failed', error_message: 'Your credential is not authorized.' }, results: [] }));
-    const tags = u.searchParams.get('fuzzytags');
-    const results = tags === 'birthday' ? [
-      track(1, 'Happy Day', 'Ana', BY),
-      track(2, 'No Changes', 'Ben', ND),                                       // ND: can't cut a part
-      track(3, 'Locked', 'Cy', BY, { audiodownload_allowed: false }),          // artist said no downloads
-      track(4, 'Cake/Time: "Party"', 'Di', NC_SA),
-      track(5, 'Extra', 'Ed', BY),
-    ] : tags === 'romantic love' ? [track(1, 'Happy Day', 'Ana', BY), track(6, 'Moonlight', 'Fa', NC_SA)] : [];
+    let results = [];
+    if (u.pathname === '/playlists/') {
+      const name = u.searchParams.get('namesearch');
+      results = (name === 'birthday' ? [10, 11] : name === 'romantic' ? [20] : name === 'love' ? [21] : []).map((id) => ({ id: String(id), name: `${name} ${id}` }));
+    } else if (u.pathname === '/playlists/tracks/') {
+      const tracks = {
+        10: [
+          track(1, 'Happy Day', 'Ana', BY),
+          track(2, 'No Changes', 'Ben', ND),                                     // ND: can't cut a part
+          track(3, 'Locked', 'Cy', BY, { audiodownload_allowed: false }),        // artist said no downloads
+          track(5, 'Extra', 'Ed', BY),
+        ],
+        11: [track(4, 'Cake/Time: "Party"', 'Di', NC_SA)],
+        20: [track(1, 'Happy Day', 'Ana', BY)],
+        21: [track(6, 'Moonlight', 'Fa', NC_SA)],
+      }[u.searchParams.get('id')];
+      if (tracks) results = [{ id: u.searchParams.get('id'), tracks }];
+    }
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ headers: { status: 'success' }, results }));
   });
   await new Promise((r) => api.listen(0, r));
@@ -48,14 +59,14 @@ describe('jamendo import', () => {
     const counts = { birthday: 2, celebration: 5, romantic: 5, bollywood: 0 };
     const r = await importJamendo(env, { counts, creditsFile: credits, log: () => {} });
     assert.deepEqual(r, { added: 3, skipped: 0, failed: 0, picked: 3 });
-    // birthday: the first two allowed (1 and 4, not ND 2 nor locked 3, and 5 is past the count); romantic: 6 (1 is there already)
+    // romantic: 6 (1 is there already)
     assert.deepEqual(fs.readdirSync(songsDir).sort(), ['Cake Time Party - Di.mp3', 'Happy Day - Ana.mp3', 'Moonlight - Fa.mp3']);
     assert.equal(fs.readFileSync(path.join(songsDir, 'Moonlight - Fa.mp3'), 'utf8'), 'mp3 /dl/6.mp3');
-    const q = asked.find((u) => u.searchParams.get('fuzzytags') === 'birthday');
-    assert.equal(q.pathname, '/tracks/');
-    assert.equal(q.searchParams.get('order'), 'popularity_total');
+    // birthday takes one from each playlist in turn: 1 from playlist 10, 4 from 11 (not ND 2 nor locked 3; 5 is past the count)
+    const q = asked.find((u) => u.pathname === '/playlists/tracks/');
     assert.equal(q.searchParams.get('audiodlformat'), 'mp32');
-    assert.ok(!asked.some((u) => u.searchParams.get('fuzzytags') === 'bollywood indian')); // 0 asked for: not looked up
+    assert.ok(asked.some((u) => u.pathname === '/playlists/' && u.searchParams.get('namesearch') === 'love'));
+    assert.ok(!asked.some((u) => u.searchParams.get('namesearch') === 'bollywood')); // 0 asked for: not looked up
 
     const csv = fs.readFileSync(credits, 'utf8').trim().split('\n');
     assert.equal(csv[0], 'file,title,artist,mood,licence,page');
