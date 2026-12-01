@@ -10,6 +10,10 @@ const calls = [];
 before(async () => {
   itunes = http.createServer((req, res) => {
     calls.push(req.url);
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/api/v2/in/music/most-played/50/songs.json') {
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ feed: { results: [{ id: '3' }, { id: '1' }, { id: '2' }, { id: 'x' }] } }));
+    }
     const results = [
       { trackId: 1, trackName: 'Kesariya', artistName: 'Arijit Singh', previewUrl: 'https://audio-ssl.itunes.apple.com/p/1.m4a', artworkUrl100: 'https://is1-ssl.mzstatic.com/i/1/100x100bb.jpg' },
       { trackId: 2, trackName: 'Evil', artistName: 'Nobody', previewUrl: 'https://evil.example/p.m4a', artworkUrl100: 'https://evil.example/a.jpg' },
@@ -19,7 +23,7 @@ before(async () => {
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ resultCount: results.length, results }));
   });
   await new Promise((r) => itunes.listen(0, r));
-  srv = await startServer({ ITUNES_BASE_URL: `http://localhost:${itunes.address().port}` });
+  srv = await startServer({ ITUNES_BASE_URL: `http://localhost:${itunes.address().port}`, APPLE_RSS_BASE_URL: `http://localhost:${itunes.address().port}` });
 });
 after(async () => { await srv.stop(); itunes.close(); });
 
@@ -36,6 +40,21 @@ describe('songs', () => {
     assert.equal(url.pathname, '/search');
     assert.equal(url.searchParams.get('term'), 'kesariya');
     assert.equal(url.searchParams.get('entity'), 'song');
+  });
+
+  it('trending: India’s most-played chart, in chart order, only with Apple’s previews, asked for once a while', async () => {
+    const a = await register(srv, name('trend'));
+    const r = await srv.api('/api/songs/trending', undefined, a.token);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.data.songs.map((s) => s.title), ['Bad art', 'Kesariya']); // 2 has no Apple preview, 'x' isn't an id
+    const look = new URL(calls.at(-1), 'http://x');
+    assert.equal(look.pathname, '/lookup');
+    assert.equal(look.searchParams.get('id'), '3,1,2');
+    assert.equal(look.searchParams.get('country'), 'IN');
+    const before = calls.length;
+    await srv.api('/api/songs/trending', undefined, a.token);
+    assert.equal(calls.length, before); // kept for a few hours
+    assert.equal((await srv.api('/api/songs/trending')).status, 401);
   });
 
   it('needs a sign-in, and an empty search asks Apple nothing', async () => {

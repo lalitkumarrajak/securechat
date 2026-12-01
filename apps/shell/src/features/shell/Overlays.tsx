@@ -8,6 +8,7 @@ import { PhotoGallery } from '../conversation/PhotoGallery';
 import { NewGameDialog } from '../games/NewGameDialog';
 import { useGames } from '../games/store';
 import { CallScreen } from '../calls/CallScreen';
+import { MediaPermission } from '../calls/MediaPermission';
 import { useStories } from '../../lib/stories';
 import { useSolo } from '../solo/store';
 
@@ -46,6 +47,7 @@ export function Overlays() {
       {gameOpen && <Suspense fallback={null}><GameScreen /></Suspense>}
       {soloOpen && <Suspense fallback={null}><SoloScreen /></Suspense>}
       <CallScreen />
+      <MediaPermission />
     </>
   );
 }

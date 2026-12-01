@@ -4,7 +4,7 @@ import { FileAudio, HardDrive, Search } from 'lucide-react';
 import { Spinner } from '@sanga/ui/button';
 import { Dialog } from '@sanga/ui/dialog';
 import { Input } from '@sanga/ui/input';
-import { CLIP_SECONDS, decodeSong, searchSongs, songTitle, type Song, type SongHit } from '../../../lib/songs';
+import { CLIP_SECONDS, decodeSong, searchSongs, songTitle, trendingSongs, type Song, type SongHit } from '../../../lib/songs';
 import { SongRow } from './SongRow';
 import { SongTrim } from './SongTrim';
 import { DriveSongs } from './DriveSongs';
@@ -15,6 +15,8 @@ import { t } from '@sanga/i18n';
 export function SongPicker({ onPick, onClose }: { onPick: (song: Song) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<SongHit[] | null>(null);
+  const [trending, setTrending] = useState<SongHit[] | null>(null); // shown until you search
+  useEffect(() => { let live = true; trendingSongs().then((r) => live && setTrending(r), () => live && setTrending([])); return () => { live = false; }; }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [playing, setPlaying] = useState<string | null>(null);
@@ -72,7 +74,15 @@ export function SongPicker({ onPick, onClose }: { onPick: (song: Song) => void; 
       <div className="mt-3 min-h-40">
         {busy && !hits ? <div className="grid place-items-center py-10"><Spinner /></div> // i18n-ok
           : err ? <p className="py-10 text-center text-sm text-muted">{err}</p>
-          : hits === null ? <p className="py-10 text-center text-sm text-muted">{t('Type a song or an artist to find a 30-second preview.')}</p>
+          : hits === null ? (trending === null ? <div className="grid place-items-center py-10"><Spinner /></div> // i18n-ok
+            : trending.length ? (
+              <>
+                <h3 className="mb-1 px-1 text-sm font-semibold text-muted">{t('Trending in India')}</h3>
+                <ul className="-mx-1 max-h-[45dvh] overflow-y-auto" aria-label={t('Trending in India')}>
+                  {trending.map((s) => <SongRow key={s.id} song={s} playing={playing === s.id} onPlay={() => preview(s)} onPick={() => use(s)} />)}
+                </ul>
+              </>
+            ) : <p className="py-10 text-center text-sm text-muted">{t('Type a song or an artist to find a 30-second preview.')}</p>)
           : hits.length === 0 ? <p className="py-10 text-center text-sm text-muted">{t('No songs found.')}</p>
           : (
             <ul className="-mx-1 max-h-[45dvh] overflow-y-auto" aria-label={t('Songs')}>

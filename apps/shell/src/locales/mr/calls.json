@@ -46,5 +46,22 @@
   "Calling…": "कॉल करत आहे…",
   "Video call with {name}": "{name} सोबत व्हिडिओ कॉल",
   "Voice call with {name}": "{name} सोबत व्हॉइस कॉल",
-  "Small window": "छोटी विंडो"
+  "Small window": "छोटी विंडो",
+  "camera and microphone": "कॅमेरा आणि मायक्रोफोन",
+  "microphone": "मायक्रोफोन",
+  "Open the iPhone Settings app": "iPhone चे Settings ॲप उघडा",
+  "Go to Safari (or the browser you use) → Camera / Microphone": "Safari (किंवा तुम्ही वापरता तो ब्राउझर) → Camera / Microphone मध्ये जा",
+  "Choose Allow, then come back here": "Allow निवडा, मग इथे परत या",
+  "Tap the lock icon next to the address (in the Sanga app: ⋮ → Settings → Site settings)": "पत्त्याजवळच्या कुलूप आयकॉनवर टॅप करा (Sanga ॲपमध्ये: ⋮ → Settings → Site settings)",
+  "Tap Permissions, then Camera and Microphone": "Permissions वर टॅप करा, मग Camera आणि Microphone वर",
+  "Click the lock or camera icon at the left of the address bar": "पत्ता बारच्या डावीकडील कुलूप किंवा कॅमेरा आयकॉनवर क्लिक करा",
+  "Turn on Camera and Microphone for Sanga": "Sanga साठी Camera आणि Microphone चालू करा",
+  "Come back here": "इथे परत या",
+  "Turn on your {what}": "तुमचा {what} चालू करा",
+  "Allow your {what}?": "तुमच्या {what} ला परवानगी द्यायची?",
+  "Your browser has blocked it for Sanga, so it can’t ask again. Turn it on in settings:": "तुमच्या ब्राउझरने हे Sanga साठी अडवले आहे, त्यामुळे ते पुन्हा विचारू शकत नाही. सेटिंग्जमध्ये चालू करा:",
+  "Sanga needs your camera and microphone for video calls. Your browser will ask next: tap Allow.": "व्हिडिओ कॉलसाठी Sanga ला तुमचा कॅमेरा आणि मायक्रोफोन हवा आहे. आता तुमचा ब्राउझर विचारेल: Allow वर टॅप करा.",
+  "Sanga needs your microphone for calls. Your browser will ask next: tap Allow.": "कॉलसाठी Sanga ला तुमचा मायक्रोफोन हवा आहे. आता तुमचा ब्राउझर विचारेल: Allow वर टॅप करा.",
+  "Not now": "आत्ता नाही",
+  "Allow": "परवानगी द्या"
 }

@@ -175,6 +175,25 @@ test('declined and cancelled calls show in the chat', async () => {
   expect([...P.errors, ...Q.errors]).toEqual([]);
 });
 
+test('camera blocked: it asks to allow it, and the call goes on once allowed', async () => {
+  // The browser says no once (as when the camera was never allowed), then yes.
+  await P.page.evaluate(() => {
+    const md = navigator.mediaDevices, real = md.getUserMedia.bind(md);
+    let first = true;
+    md.getUserMedia = (c) => (first ? ((first = false), Promise.reject(new DOMException('blocked', 'NotAllowedError'))) : real(c));
+  });
+  await P.page.getByRole('button', { name: 'Video call' }).click();
+  const ask = P.page.getByRole('dialog', { name: 'Allow your camera and microphone?' });
+  await expect(ask).toBeVisible();
+  await expect(callScreen(Q)).toHaveCount(0); // nobody rung yet
+  await ask.getByRole('button', { name: 'Allow' }).click();
+  await expect(ask).toBeHidden();
+  const incoming = callScreen(Q);
+  await expect(incoming).toContainText('Incoming video call', { timeout: 15_000 });
+  await incoming.getByRole('button', { name: 'Decline' }).click();
+  await expect(callScreen(P)).toHaveCount(0, { timeout: 15_000 });
+});
+
 test('a group call: add a friend, everyone hears everyone, one leaves and the others carry on', async ({ browser }) => {
   const R = await phone(browser, uname('third'));
   await signUp(R);

@@ -25,6 +25,9 @@ export function validSong(o: any): Song | undefined {
   };
 }
 
+/** What's being played most in India right now (mostly Hindi), as 30-second previews. */
+export const trendingSongs = () => api<{ songs: SongHit[] }>('/api/songs/trending').then((r) => r.songs);
+
 export const searchSongs = (q: string) => api<{ songs: SongHit[] }>('/api/songs?q=' + encodeURIComponent(q)).then((r) => r.songs);
 
 /** An audio file, opened to pick a part of it. */

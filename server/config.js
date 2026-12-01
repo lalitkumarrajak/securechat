@@ -39,6 +39,7 @@ export const config = {
   klipyKey: process.env.KLIPY_API_KEY || '',
   klipyBase: process.env.KLIPY_BASE_URL || 'https://api.klipy.com', // overridable for tests
   itunesBase: process.env.ITUNES_BASE_URL || 'https://itunes.apple.com', // song search for stories; overridable for tests
+  appleRssBase: process.env.APPLE_RSS_BASE_URL || 'https://rss.applemarketingtools.com', // trending songs (India's most played); overridable for tests
   // Email (one-time codes) through Brevo's web API: Render's free plan blocks the SMTP ports.
   // With a key set, every new account needs a verified email; without one (development, tests) it's optional.
   // Stray quotes, spaces or line breaks from pasting it into a dashboard are dropped.

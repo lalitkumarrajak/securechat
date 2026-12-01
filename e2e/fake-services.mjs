@@ -22,6 +22,14 @@ http.createServer((req, res) => {
       previewUrl: `https://audio-ssl.itunes.apple.com/test/${i}.m4a`, artworkUrl100: `https://is1-ssl.mzstatic.com/image/test/${i}/100x100bb.jpg`,
     }));
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ resultCount: results.length, results }));
+  } else if (url.pathname.endsWith('/most-played/50/songs.json')) { // Apple's chart: India's most played
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ feed: { results: [{ id: '11' }, { id: '12' }] } }));
+  } else if (url.pathname === '/lookup') { // iTunes lookup, for the chart's previews
+    const results = (url.searchParams.get('id') || '').split(',').map((id) => ({
+      trackId: Number(id), trackName: `Trending Song ${id}`, artistName: 'Arijit Singh',
+      previewUrl: `https://audio-ssl.itunes.apple.com/test/${id}.m4a`, artworkUrl100: `https://is1-ssl.mzstatic.com/image/test/${id}/100x100bb.jpg`,
+    }));
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ resultCount: results.length, results }));
   } else if (url.pathname.startsWith('/geo/')) { // ipwho.is-style location lookup
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
       success: true, city: 'Mumbai', region: 'Maharashtra', country: 'India', country_code: 'IN', connection: { isp: 'Reliance Jio' },

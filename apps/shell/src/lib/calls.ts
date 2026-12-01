@@ -35,8 +35,13 @@ export interface Call {
 interface CallStore {
   call: Call | null; local: MediaStream | null; screen: MediaStream | null; minimized: boolean;
   remotes: Record<string, MediaStream>; // each member's sound and picture
+  /** The camera or microphone is blocked: ask to allow it, then do this again (call, or answer). */
+  blocked: { video: boolean; retry: () => void; incoming: boolean } | null;
 }
-export const useCall = create<CallStore>(() => ({ call: null, local: null, screen: null, minimized: false, remotes: {} }));
+export const useCall = create<CallStore>(() => ({ call: null, local: null, screen: null, minimized: false, remotes: {}, blocked: null }));
+
+/** The browser said no to the camera or microphone: the call asks you to allow it (MediaPermission). */
+class MediaBlocked extends Error {}
 
 const set = (patch: Partial<Call>) => useCall.setState((s) => (s.call ? { call: { ...s.call, ...patch } } : {}));
 const cur = () => useCall.getState().call;
@@ -133,14 +138,14 @@ async function getMedia(video: boolean, facing: 'user' | 'environment' = 'user')
     });
   } catch (e) {
     const name = (e as Error).name;
-    throw new Error(name === 'NotAllowedError' ? (video ? t('Allow camera and microphone access to make calls') : t('Allow microphone access to make calls'))
-      : name === 'NotFoundError' ? (video ? t('No camera found') : t('No microphone found'))
+    if (name === 'NotAllowedError' || name === 'SecurityError') throw new MediaBlocked(video ? t('Allow camera and microphone access to make calls') : t('Allow microphone access to make calls'));
+    throw new Error(name === 'NotFoundError' ? (video ? t('No camera found') : t('No microphone found'))
       : video ? t('Couldn’t start your camera and microphone') : t('Couldn’t start your microphone'));
   }
   // Some browsers hand back just the microphone when the camera is blocked.
   if (video && !s.getVideoTracks().length) {
     s.getTracks().forEach((tr) => tr.stop());
-    throw new Error(t('Allow camera access for video calls'));
+    throw new MediaBlocked(t('Allow camera access for video calls'));
   }
   return s;
 }
@@ -259,6 +264,13 @@ export async function startCall(peer: string, video: boolean) {
     startTone('ringback');
     R.timers.push(window.setTimeout(() => { if (cur()?.id === id && !anyAnswered()) { sendFrame({ t: 'cend', id, r: 'ended' }); finish('missed', tk('No answer')); } }, 60_000));
   } catch (e) {
+    if (e instanceof MediaBlocked) {
+      // Not placed yet (nobody was rung, nothing goes in the chat): ask to allow the camera /
+      // microphone, then call again.
+      R = fresh();
+      useCall.setState({ call: null, local: null, screen: null, remotes: {}, minimized: false, blocked: { video, incoming: false, retry: () => void startCall(peer, video) } });
+      return;
+    }
     toast.error((e as Error).message);
     finish('failed', null);
   }
@@ -297,6 +309,13 @@ export async function accept() {
     flushIce(c.id, l);
     setMember(R.from, { state: 'connecting' });
   } catch (e) {
+    if (e instanceof MediaBlocked && cur()?.id === c.id) {
+      // Keep it ringing while you allow the camera / microphone, then answer.
+      set({ phase: 'incoming' });
+      startTone('ring');
+      useCall.setState({ blocked: { video: c.video, incoming: true, retry: () => void accept() } });
+      return;
+    }
     toast.error((e as Error).message);
     sendFrame({ t: 'cend', id: c.id, r: 'failed' });
     finish('failed', null);
@@ -323,6 +342,7 @@ export function hangUp() {
 function finish(st: CallStatus, label: string | null) {
   const c = cur();
   if (!c || c.phase === 'ended') return;
+  if (useCall.getState().blocked?.incoming) useCall.setState({ blocked: null }); // they hung up while you were allowing it
   stopTone();
   for (const tm of R.timers) clearTimeout(tm);
   for (const l of R.links.values()) { clearTimeout(l.drop); l.pc.close(); }
