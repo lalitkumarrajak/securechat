@@ -99,5 +99,6 @@
   "Couldn’t send the email, try again later": "ईमेल पाठवता आला नाही, थोड्या वेळाने पुन्हा प्रयत्न करा",
   "This is already your email": "हा आधीच तुमचा ईमेल आहे",
   "That code isn’t right": "हा कोड बरोबर नाही",
-  "That code has expired, ask for a new one": "या कोडची वेळ संपली, नवीन कोड मागवा"
+  "That code has expired, ask for a new one": "या कोडची वेळ संपली, नवीन कोड मागवा",
+  "The songs can’t be opened right now": "गाणी आत्ता उघडू शकत नाहीत"
 }

@@ -5,7 +5,7 @@ import { tk } from '@sanga/i18n';
 
 export const SERVER_TEXT = [
   // general (index.js, http.js)
-  tk('not found'), tk('method not allowed'), tk('Not logged in'), tk('Slow down'), tk('Request too large'), tk('Bad request'),
+  tk('not found'), tk('method not allowed'), tk('Not logged in'), tk('Slow down'), tk('The songs can’t be opened right now'), tk('Request too large'), tk('Bad request'),
   // accounts and sessions (auth.js)
   tk('Sign-up is closed'), tk('Too many attempts, try later'), tk('Username: 3-24 chars, a-z 0-9 _ .'), tk('Invalid auth key'),
   tk('Invalid public key'), tk('Invalid key backup'), tk('Username taken'), tk('Invalid credentials'),

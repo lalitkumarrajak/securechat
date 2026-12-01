@@ -6,6 +6,7 @@
 //   GDRIVE_REFRESH_TOKEN                     printed by `npm run google-drive-login`
 //   GDRIVE_FOLDER                            the folder's name (default "Sanga Drive"; made if missing)
 //   GDRIVE_FOLDER_ID                         or an exact folder id instead
+//   GDRIVE_SONGS_FOLDER                      the songs everyone can put on a story, inside it (default "Sanga Songs")
 //
 // Tests point GDRIVE_TOKEN_URL / GDRIVE_API_URL / GDRIVE_UPLOAD_URL at a fake Google.
 
@@ -84,6 +85,39 @@ export function gdriveFromEnv(env = process.env) {
     return p;
   }
 
+  // The shared songs: "Sanga Drive/Sanga Songs". Only songs uploaded through Sanga (npm run songs-upload)
+  // are seen there: with drive.file, files put in by hand on drive.google.com stay invisible to it.
+  const songsName = env.GDRIVE_SONGS_FOLDER?.trim() || 'Sanga Songs';
+  let songsP = null;
+  function songsFolder() {
+    return (songsP ??= folder().then((root) => findOrMake(songsName, root)).catch((e) => { songsP = null; throw e; }));
+  }
+  /** The files (not folders) in a folder: id, name, size, type. */
+  async function list(parent) {
+    const out = [];
+    let pageToken = '';
+    do {
+      const q = `${quote(parent)} in parents and mimeType != '${FOLDER}' and trashed = false`;
+      const page = await (await call('GET', `${API}/files?${new URLSearchParams({ q, spaces: 'drive', fields: 'nextPageToken,files(id,name,size,mimeType)', pageSize: '1000', ...(pageToken ? { pageToken } : {}) })}`)).json();
+      out.push(...(page.files ?? []).map((f) => ({ id: f.id, name: String(f.name ?? ''), size: Number(f.size) || 0, mime: f.mimeType || '' })));
+      pageToken = page.nextPageToken || '';
+    } while (pageToken);
+    return out;
+  }
+  async function upload(name, buf, parent, mime = 'application/octet-stream') {
+    const boundary = 'sanga' + Math.random().toString(36).slice(2);
+    const meta = JSON.stringify({ name, parents: [parent], mimeType: mime });
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n`),
+      buf,
+      Buffer.from(`\r\n--${boundary}--`),
+    ]);
+    const res = await call('POST', `${UPLOAD}/files?uploadType=multipart&fields=id`, { body, headers: { 'Content-Type': `multipart/related; boundary=${boundary}` } });
+    const { id } = await res.json();
+    if (!id) throw new Error('Google Drive gave no file id');
+    return id;
+  }
+
   /** Pieces saved straight in "Sanga Drive" before there were folders per person ("<user>-<file>-<i>"):
    *  each moves into its owner's folder. Returns how many moved. */
   async function tidy() {
@@ -111,19 +145,8 @@ export function gdriveFromEnv(env = process.env) {
   return {
     name: 'Google Drive', where: folderName, folder, userFolder, tidy,
     /** Saves the bytes as a new file, in `user`'s folder (or "Sanga Drive" itself); its Google Drive id. */
-    async put(name, buf, user) {
-      const boundary = 'sanga' + Math.random().toString(36).slice(2);
-      const meta = JSON.stringify({ name, parents: [user ? await userFolder(user) : await folder()], mimeType: 'application/octet-stream' });
-      const body = Buffer.concat([
-        Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n`),
-        buf,
-        Buffer.from(`\r\n--${boundary}--`),
-      ]);
-      const res = await call('POST', `${UPLOAD}/files?uploadType=multipart&fields=id`, { body, headers: { 'Content-Type': `multipart/related; boundary=${boundary}` } });
-      const { id } = await res.json();
-      if (!id) throw new Error('Google Drive gave no file id');
-      return id;
-    },
+    async put(name, buf, user) { return upload(name, buf, user ? await userFolder(user) : await folder()); },
+    songsFolder, songsWhere: `${folderName}/${songsName}`, list, upload,
     async get(id) {
       const res = await call('GET', `${API}/files/${encodeURIComponent(id)}?alt=media`, { ok404: true });
       return res ? Buffer.from(await res.arrayBuffer()) : null;

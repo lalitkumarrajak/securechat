@@ -1,9 +1,10 @@
 import { Music2, Pause, Play } from 'lucide-react';
+import { Spinner } from '@sanga/ui/button';
 import type { SongHit } from '../../../lib/songs';
 import { t } from '@sanga/i18n';
 
-/** One search result: tap the song to use it, or the button to hear it first. */
-export function SongRow({ song, playing, onPlay, onPick }: { song: SongHit; playing: boolean; onPlay: () => void; onPick: () => void }) {
+/** One song: tap it to use it, or the button to hear it first. */
+export function SongRow({ song, playing, busy, onPlay, onPick }: { song: SongHit; playing: boolean; busy?: boolean; onPlay: () => void; onPick: () => void }) {
   return (
     <li className="flex items-center gap-1 rounded-xl hover:bg-hover">
       <button onClick={onPick} aria-label={t('Use {title}', { title: song.title })} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left">
@@ -17,7 +18,7 @@ export function SongRow({ song, playing, onPlay, onPick }: { song: SongHit; play
       </button>
       <button onClick={onPlay} aria-label={playing ? t('Pause {title}', { title: song.title }) : t('Preview {title}', { title: song.title })}
         className="mr-1 grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-panel-2 hover:text-ink">
-        {playing ? <Pause className="size-5" /> : <Play className="size-5" />}
+        {busy ? <Spinner className="size-5" /> : playing ? <Pause className="size-5" /> : <Play className="size-5" />} {/* i18n-ok */}
       </button>
     </li>
   );

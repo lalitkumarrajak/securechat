@@ -99,5 +99,6 @@
   "Couldn’t send the email, try again later": "ईमेल नहीं भेज पाए, थोड़ी देर बाद फिर कोशिश करें",
   "This is already your email": "यह पहले से आपका ईमेल है",
   "That code isn’t right": "यह कोड सही नहीं है",
-  "That code has expired, ask for a new one": "इस कोड का समय खत्म हो गया, नया कोड मँगाएँ"
+  "That code has expired, ask for a new one": "इस कोड का समय खत्म हो गया, नया कोड मँगाएँ",
+  "The songs can’t be opened right now": "गाने अभी नहीं खुल सकते"
 }

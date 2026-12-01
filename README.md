@@ -96,6 +96,16 @@ Sanga's Drive can keep everyone's files (encrypted pieces, with random names) in
 6. On your computer, in this repo: `npm run google-drive-login`. Paste the ID and secret; a browser opens. Sign in with the account whose Drive to use. Google may say it *hasn't verified this app*: it's your own, so choose **Advanced → Go to Sanga**, then **Continue**.
 7. The terminal prints `GDRIVE_CLIENT_ID`, `GDRIVE_REFRESH_TOKEN` and a link to the new folder. In Render → your service → **Environment**, add those two and `GDRIVE_CLIENT_SECRET`, and save. The log then says `drive: files kept in Google Drive`, and files uploaded before move there by themselves.
 
+### Sanga Songs (story songs)
+
+Story songs come from one shared library, **Sanga Songs**: the folder `Sanga Drive/Sanga Songs` in the Google Drive above (without Google Drive, the server's `data/songs` folder, or `SONGS_DIR`). Everyone picks from it, hears a song, and chooses a 10–30 second part.
+
+1. Put the songs in a folder on your computer (MP3, M4A, WAV, AAC, OGG or FLAC; up to 40 MB each). Name them `Title - Artist.mp3` to show both.
+2. In this repo: `npm run songs-upload -- ~/path/to/that/folder`. It asks for the same `GDRIVE_*` values as above (or reads them from the environment), uploads every song, and skips ones already there, so run it again whenever you add more.
+3. They show in the app within 5 minutes.
+
+Songs dropped into the folder on drive.google.com by hand **don't** show: Sanga only has the `drive.file` permission, so it sees only files it uploaded itself. Only add songs you have the right to share.
+
 ### Drive's files in R2
 
 1. In the Cloudflare dashboard open **R2 Object Storage** and turn it on (it asks for a card even for the free plan, which includes 10 GB of storage).

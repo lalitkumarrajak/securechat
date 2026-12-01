@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { Minus, Pause, Play, Plus } from 'lucide-react';
 import { Button } from '@sanga/ui/button';
 import { fmtDuration } from '@sanga/ui/format';
-import { CLIP_SECONDS, clipFrom, peaks, type Song } from '../../../lib/songs';
+import { CLIP_LENGTHS, CLIP_SECONDS, clipFrom, peaks, type Song } from '../../../lib/songs';
 import { t } from '@sanga/i18n';
 
 const BARS = 90;
 
-/** Pick which part of a song goes on the story: drag the highlighted stretch along the song, and play it. */
-export function SongTrim({ song, title, onPick, onBack }: { song: AudioBuffer; title: string; onPick: (s: Song) => void; onBack: () => void }) {
+/** Pick which part of a song goes on the story: how long (10–30 s), then drag the highlighted stretch along the
+ *  song (or nudge it a second at a time), and play it before using it. */
+export function SongTrim({ song, title, artist = '', onPick, onBack }: { song: AudioBuffer; title: string; artist?: string; onPick: (s: Song) => void; onBack: () => void }) {
   const dur = song.duration;
-  const len = Math.min(CLIP_SECONDS, dur);
+  const [want, setWant] = useState(CLIP_SECONDS); // the length chosen
+  const len = Math.min(want, dur);
   const maxStart = Math.max(0, dur - len);
-  const [start, setStart] = useState(0);
+  const [start, setStartRaw] = useState(0);
+  const setStart = (v: number) => setStartRaw(Math.max(0, Math.min(maxStart, Math.round(v * 2) / 2)));
   const [playing, setPlaying] = useState(false);
   const [at, setAt] = useState(0); // how far into the part it's playing (0–1)
   const [busy, setBusy] = useState(false);
@@ -57,13 +60,28 @@ export function SongTrim({ song, title, onPick, onBack }: { song: AudioBuffer; t
   const left = dur ? (start / dur) * 100 : 0, width = dur ? (len / dur) * 100 : 100;
   const use = async () => {
     stop(); setBusy(true);
-    try { onPick(await clipFrom(song, start, title)); } finally { setBusy(false); }
+    try { onPick(await clipFrom(song, Math.min(start, maxStart), title, artist, len)); } finally { setBusy(false); }
   };
 
   return (
     <div>
-      <p className="truncate font-medium">{title}</p>
+      <div className="flex items-baseline gap-2">
+        <p className="min-w-0 flex-1 truncate font-medium">{title}{artist && <span className="font-normal text-muted"> · {artist}</span>}</p>
+        <span className="shrink-0 text-sm tabular-nums text-muted">{fmtDuration(dur)}</span>
+      </div>
       <p className="text-sm text-muted">{t('Drag to choose the {n} seconds for your story.', { n: Math.round(len) })}</p>
+
+      {dur > CLIP_LENGTHS[0] && (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={t('Length of the part')}>
+          {CLIP_LENGTHS.filter((n) => n <= Math.ceil(dur)).map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={want === n}
+              onClick={() => { setWant(n); stop(); setStartRaw((x) => Math.min(x, Math.max(0, dur - Math.min(n, dur)))); }}
+              className={`rounded-full border px-3 py-1 text-sm font-medium tabular-nums ${want === n ? 'border-accent bg-accent text-white' : 'border-line hover:bg-hover'}`}>
+              {t('{n} sec', { n })}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div ref={wave} role="presentation"
         className="relative mt-4 flex h-24 cursor-grab touch-none items-center gap-px rounded-xl bg-panel-2 px-1 select-none active:cursor-grabbing"
@@ -91,7 +109,13 @@ export function SongTrim({ song, title, onPick, onBack }: { song: AudioBuffer; t
           onChange={(e) => { setStart(Number(e.target.value)); if (playing) stop(); }}
           onPointerUp={() => play()} onKeyUp={() => play()}
           className="min-w-0 flex-1 accent-[var(--color-accent)]" />
-        <span className="shrink-0 text-sm tabular-nums text-muted">{fmtDuration(start)} – {fmtDuration(start + len)}</span>
+      </div>
+      <div className="mt-2 flex items-center justify-center gap-2">
+        <button type="button" onClick={() => { setStart(start - 1); if (playing) stop(); }} disabled={start <= 0} aria-label={t('A second earlier')}
+          className="grid size-9 place-items-center rounded-full border border-line hover:bg-hover disabled:opacity-40"><Minus className="size-4" /></button>
+        <span className="min-w-28 text-center text-sm font-medium tabular-nums" aria-live="polite">{fmtDuration(start)} – {fmtDuration(start + len)}</span>
+        <button type="button" onClick={() => { setStart(start + 1); if (playing) stop(); }} disabled={start >= maxStart} aria-label={t('A second later')}
+          className="grid size-9 place-items-center rounded-full border border-line hover:bg-hover disabled:opacity-40"><Plus className="size-4" /></button>
       </div>
 
       <div className="mt-5 flex justify-end gap-2">

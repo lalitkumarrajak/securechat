@@ -17,6 +17,7 @@ import { routes as pushRoutes, initPush } from './push.js';
 import { checkMailSetup } from './mail.js';
 import { routes as gifRoutes } from './gifs.js';
 import { routes as songRoutes } from './songs.js';
+import { routes as songLibraryRoutes } from './songLibrary.js';
 import { routes as previewRoutes } from './preview.js';
 import { routes as groupRoutes } from './groups.js';
 import { routes as noteRoutes } from './notes.js';
@@ -64,7 +65,7 @@ for (const r of CALL_PUBLIC) PUBLIC_ROUTES.add(r); // Decline, on a call's notif
 const handlers = { ...messageHandlers, ...gameHandlers, ...callHandlers };
 
 // ---------- HTTP ----------
-const routes = { ...authRoutes, ...profileRoutes, ...friendRoutes, ...pushRoutes, ...gifRoutes, ...songRoutes, ...previewRoutes, ...groupRoutes, ...noteRoutes, ...itemRoutes, ...splitRoutes, ...driveRoutes, ...reminderRoutes, ...storyRoutes, ...callRoutes };
+const routes = { ...authRoutes, ...profileRoutes, ...friendRoutes, ...pushRoutes, ...gifRoutes, ...songRoutes, ...songLibraryRoutes, ...previewRoutes, ...groupRoutes, ...noteRoutes, ...itemRoutes, ...splitRoutes, ...driveRoutes, ...reminderRoutes, ...storyRoutes, ...callRoutes };
 
 async function handleHttp(req, res) {
   const url = new URL(req.url, 'http://x');

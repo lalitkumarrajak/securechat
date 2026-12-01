@@ -232,6 +232,26 @@ describe('drive pieces in Google Drive', () => {
     await srv.stop();
   });
 
+  it('Sanga Songs: npm run songs-upload puts songs in "Sanga Drive/Sanga Songs", and everyone gets them from there', async () => {
+    const from = fs.mkdtempSync(path.join(os.tmpdir(), 'songs-up-'));
+    fs.writeFileSync(path.join(from, 'Tum Hi Ho - Arijit Singh.mp3'), Buffer.from('a song'));
+    const { uploadSongs } = await import('../scripts/songs-upload.mjs');
+    assert.equal((await uploadSongs(from, gdEnv(), () => {})).added, 1);
+    assert.equal((await uploadSongs(from, gdEnv(), () => {})).skipped, 1); // already there
+    const songs = [...google.files].find(([, f]) => f.folder && f.name === 'Sanga Songs');
+    const root = [...google.files].find(([, f]) => f.folder && f.name === 'Sanga Drive');
+    assert.deepEqual(songs[1].parents, [root[0]]);
+
+    const srv = await startServer(gdEnv());
+    const a = await register(srv, name('sng'));
+    const list = (await srv.api('/api/songs/library', undefined, a.token)).data.songs;
+    assert.deepEqual(list.map((s) => [s.title, s.artist]), [['Tum Hi Ho', 'Arijit Singh']]);
+    const f = await fetch(`${srv.base}/api/songs/library/file?id=${list[0].id}`, { headers: { Authorization: 'Bearer ' + a.token } });
+    assert.equal(Buffer.from(await f.arrayBuffer()).toString(), 'a song');
+    await srv.stop();
+    fs.rmSync(from, { recursive: true, force: true });
+  });
+
   it('npm run google-drive-check goes through every step the server needs', async () => {
     const lines = [];
     const { checkDrive } = await import('../scripts/google-drive-check.mjs');

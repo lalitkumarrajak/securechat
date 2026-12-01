@@ -1,7 +1,7 @@
 // End-to-end: stories. A text story shared with one friend and tagging them, a photo story for all
 // friends; friends see, like and comment; the owner sees who viewed, liked and what they said.
 import { test, expect } from '@playwright/test';
-import { makeFriends, phone, signUp, testPng, testWav, uname, type Phone } from './helpers';
+import { makeFriends, phone, signUp, testPng, uname, type Phone } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -118,19 +118,32 @@ test('P deletes a story; it disappears for Q', async () => {
   expect([...P.errors, ...Q.errors, ...R.errors]).toEqual([]);
 });
 
-test('a story with a song: from a file, and from search; Q hears it and can mute it', async () => {
+test('a story with a song from Sanga Songs, its part chosen; Q hears it and can mute it', async () => {
   await Q.page.keyboard.press('Escape'); // Q's viewer from the last test is still open: it would move on to the new story by itself
   await expect(viewer(Q)).toHaveCount(0);
-  // A text story with a song from P's phone.
+  // A text story with a song from Sanga Songs (the shared library in Sanga's Drive).
   await (await stories(P)).getByRole('button', { name: 'New story' }).click();
   const c = composer(P);
   await c.getByRole('button', { name: /Text/ }).click();
   await c.getByLabel('Story text').fill('Road trip playlist');
   await c.getByRole('button', { name: 'Add song' }).click();
   const picker = P.page.getByRole('dialog', { name: 'Add a song' });
-  await picker.getByLabel('Choose an audio file').setInputFiles({ name: 'Monsoon_drive.wav', mimeType: 'audio/wav', buffer: testWav(4) });
-  await P.page.getByRole('dialog', { name: 'Choose the part' }).getByRole('button', { name: 'Use this part' }).click();
-  await expect(c.getByRole('button', { name: /Song: Monsoon drive/ })).toBeVisible();
+  const lib = picker.getByRole('list', { name: 'Sanga Songs' });
+  await expect(lib.getByRole('button', { name: 'Use Monsoon Drive' })).toBeVisible();
+  await expect(lib.getByRole('button', { name: 'Use Test Song 2' })).toBeVisible();
+  await picker.getByLabel('Search songs').fill('monsoon');
+  await expect(lib.getByRole('button', { name: 'Use Test Song 2' })).toHaveCount(0);
+  await P.page.screenshot({ path: 'e2e/.artifacts/screens/76-sanga-songs.png' });
+  await lib.getByRole('button', { name: 'Use Monsoon Drive' }).click();
+
+  // The part: 30 seconds, a second later than the start.
+  const trim = P.page.getByRole('dialog', { name: 'Choose the part' });
+  await expect(trim).toContainText('The Testers');
+  await trim.getByRole('radio', { name: '30 sec' }).click();
+  await trim.getByRole('button', { name: 'A second later' }).click();
+  await expect(trim.getByText('0:01 – 0:31')).toBeVisible();
+  await trim.getByRole('button', { name: 'Use this part' }).click();
+  await expect(c.getByRole('button', { name: /Song: Monsoon Drive/ })).toBeVisible();
   await P.page.screenshot({ path: 'e2e/.artifacts/screens/74-story-song-composer.png' });
   await c.getByRole('button', { name: 'Share story' }).click();
   await expect(P.page.getByText('Story shared')).toBeVisible();
@@ -142,28 +155,27 @@ test('a story with a song: from a file, and from search; Q hears it and can mute
   await expect(v.getByText('Road trip playlist')).toBeVisible();
   const audio = v.locator('audio');
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => !a.paused && a.currentTime > 0), { timeout: 10_000 }).toBe(true);
+  expect(await audio.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(29); // the 30 seconds chosen
   await Q.page.screenshot({ path: 'e2e/.artifacts/screens/75-story-song.png' });
-  await v.getByRole('button', { name: /Mute song Monsoon drive/ }).click();
+  await v.getByRole('button', { name: /Mute song Monsoon Drive/ }).click();
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
-  await v.getByRole('button', { name: /Play song Monsoon drive/ }).click();
+  await v.getByRole('button', { name: /Play song Monsoon Drive/ }).click();
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(false);
   await Q.page.keyboard.press('Escape');
 
-  // A second story with a song found by search.
+  // Another story: a song taken off again, and a different one used.
   await (await stories(P)).getByRole('button', { name: 'New story' }).click();
   await c.getByRole('button', { name: /Text/ }).click();
   await c.getByLabel('Story text').fill('Found one');
   await c.getByRole('button', { name: 'Add song' }).click();
-  await picker.getByLabel('Search songs').fill('test');
-  await expect(picker.getByRole('button', { name: 'Use Test Song 2' })).toBeVisible();
-  await P.page.screenshot({ path: 'e2e/.artifacts/screens/76-song-search.png' });
-  await picker.getByRole('button', { name: 'Use Test Song 2' }).click();
+  await lib.getByRole('button', { name: 'Use Test Song 2' }).click();
+  await trim.getByRole('button', { name: 'Use this part' }).click();
   await expect(c.getByRole('button', { name: /Song: Test Song 2/ })).toBeVisible();
   await c.getByRole('button', { name: 'Remove song' }).click();
   await expect(c.getByRole('button', { name: /Song:/ })).toHaveCount(0); // taken off again
   await c.getByRole('button', { name: 'Add song' }).click();
-  await picker.getByLabel('Search songs').fill('test');
-  await picker.getByRole('button', { name: 'Use Test Song 2' }).click();
+  await lib.getByRole('button', { name: 'Use Monsoon Drive' }).click();
+  await trim.getByRole('button', { name: 'Use this part' }).click();
   await c.getByRole('button', { name: 'Share story' }).click();
   await expect(P.page.getByText('Story shared')).toBeVisible();
   expect([...P.errors, ...Q.errors]).toEqual([]);

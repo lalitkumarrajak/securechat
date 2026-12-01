@@ -61,6 +61,18 @@ const CONTROL = new Set(['react', 'edit', 'pin', 'gkey', 'topic']);
 const GKEY_CID = 'gk.';
 
 // ---------- HTTP ----------
+/** A file from the server (signed in), as a Blob. */
+export async function apiBlob(path: string): Promise<Blob> {
+  let res: Response;
+  try { res = await fetch(path, { headers: S.token ? { Authorization: 'Bearer ' + S.token } : {} }); }
+  catch { throw new Error(t('No connection. Check your internet and try again.')); }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(typeof data.error === 'string' && data.error ? t(data.error) : t('Something went wrong'));
+  }
+  return res.blob();
+}
+
 export async function api<T = any>(path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (S.token) headers.Authorization = 'Bearer ' + S.token;
