@@ -32,11 +32,38 @@ export const okLicence = (url) => /creativecommons\.org\/licenses\/(by|by-sa|by-
 export const fileName = (title, artist) => `${String(title).trim()} - ${String(artist).trim()}`
   .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) + '.mp3';
 
-async function getJson(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+/** What went wrong, with the network's own reason ("ECONNRESET", "ETIMEDOUT", …) rather than "fetch failed". */
+export const reason = (e) => {
+  const c = e?.cause;
+  const why = c?.code || c?.message;
+  return why && why !== e.message ? `${e.message} (${why})` : String(e?.message || e);
+};
+
+/** Jamendo's answer that trying again won't change (a wrong client id, a suspended app). */
+class JamendoRefused extends Error {}
+
+/**
+ * Fetches, trying again after a short pause when the connection breaks, times out, or Jamendo is
+ * briefly overloaded (429, 5xx). Other answers come back at once.
+ */
+export async function fetchRetrying(url, { timeout, pauseMs = 1000, tries = 3 } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if ((r.status === 429 || r.status >= 500) && attempt < tries) { await r.body?.cancel(); throw new Error(`HTTP ${r.status}`); }
+      return r;
+    } catch (e) {
+      if (attempt >= tries) throw e;
+      await new Promise((ok) => setTimeout(ok, pauseMs * attempt));
+    }
+  }
+}
+
+async function getJson(url, pauseMs) {
+  const r = await fetchRetrying(url, { timeout: 20_000, pauseMs });
   if (!r.ok) throw new Error(`Jamendo ${r.status}`);
   const body = await r.json();
-  if (body?.headers?.status && body.headers.status !== 'success') throw new Error(`Jamendo: ${body.headers.error_message || body.headers.status}`);
+  if (body?.headers?.status && body.headers.status !== 'success') throw new JamendoRefused(`Jamendo: ${body.headers.error_message || body.headers.status}`);
   return body;
 }
 
@@ -45,13 +72,22 @@ export const unusable = (t) => (t.audiodownload_allowed === false || !t.audiodow
 
 /**
  * The tracks for a mood that can be imported: from the playlists named for it, one from each playlist
- * in turn. Also says how many were found and why the others were left out.
+ * in turn. Also says how many were found and why the others were left out. A search or playlist that
+ * still can't be read after trying again is skipped and counted; Jamendo refusing the client id stops.
  */
-export async function tracksFor(mood, { clientId, api, n, names }) {
+export async function tracksFor(mood, { clientId, api, n, names, pauseMs }) {
   const base = { client_id: clientId, format: 'json' };
-  const ids = [];
+  const ids = [], unread = { count: 0, why: '' };
+  const tryRead = async (url) => {
+    try { return await getJson(url, pauseMs); }
+    catch (e) {
+      if (e instanceof JamendoRefused) throw e;
+      unread.count++; unread.why ||= reason(e);
+      return { results: [] };
+    }
+  };
   for (const name of names) {
-    const { results = [] } = await getJson(`${api}/playlists/?${new URLSearchParams({ ...base, limit: String(PLAYLISTS_PER_NAME), namesearch: name })}`);
+    const { results = [] } = await tryRead(`${api}/playlists/?${new URLSearchParams({ ...base, limit: String(PLAYLISTS_PER_NAME), namesearch: name })}`);
     for (const p of results) if (!ids.includes(String(p.id))) ids.push(String(p.id));
   }
 
@@ -61,7 +97,7 @@ export async function tracksFor(mood, { clientId, api, n, names }) {
   await Promise.all([0, 1, 2, 3].map(async () => {
     while (next < ids.length && usable < n * 3) {
       const i = next++;
-      const { results = [] } = await getJson(`${api}/playlists/tracks/?${new URLSearchParams({ ...base, id: ids[i], audiodlformat: 'mp32' })}`);
+      const { results = [] } = await tryRead(`${api}/playlists/tracks/?${new URLSearchParams({ ...base, id: ids[i], audiodlformat: 'mp32' })}`);
       const list = [];
       for (const t of results[0]?.tracks || []) {
         const id = String(t.id);
@@ -81,10 +117,10 @@ export async function tracksFor(mood, { clientId, api, n, names }) {
     if (!row.length) break;
     tracks.push(...row.slice(0, n - tracks.length));
   }
-  return { tracks, playlists: ids.length, found, why };
+  return { tracks, playlists: ids.length, found, why, unread };
 }
 
-export async function importJamendo(env, { counts = {}, creditsFile = 'jamendo-credits.csv', log = console.log } = {}) {
+export async function importJamendo(env, { counts = {}, creditsFile = 'jamendo-credits.csv', log = console.log, pauseMs = 1000 } = {}) {
   const clientId = env.JAMENDO_CLIENT_ID?.trim();
   if (!clientId) throw new Error('missing JAMENDO_CLIENT_ID');
   const api = (env.JAMENDO_API_URL || 'https://api.jamendo.com/v3.0').replace(/\/+$/, '');
@@ -97,7 +133,7 @@ export async function importJamendo(env, { counts = {}, creditsFile = 'jamendo-c
   for (const [mood, m] of Object.entries(MOODS)) {
     const n = counts[mood] ?? m.n;
     if (!n) continue;
-    const { tracks, playlists, found, why } = await tracksFor(mood, { clientId, api, n, names: m.names });
+    const { tracks, playlists, found, why, unread } = await tracksFor(mood, { clientId, api, n, names: m.names, pauseMs });
     let fresh = 0;
     for (const t of tracks) {
       const name = fileName(t.title, t.artist);
@@ -105,6 +141,7 @@ export async function importJamendo(env, { counts = {}, creditsFile = 'jamendo-c
       names.add(name); picked.push({ ...t, name }); fresh++;
     }
     const left = Object.entries(why).filter(([, k]) => k).map(([w, k]) => `${k} ${w === 'licence' ? 'licence not allowed' : 'not downloadable'}`);
+    if (unread.count) left.push(`${unread.count} ${unread.count === 1 ? 'search or playlist' : 'searches or playlists'} could not be read: ${unread.why}`);
     log(`  ${mood}: ${fresh} tracks (${playlists} playlists, ${found} tracks found${left.length ? `; left out: ${left.join(', ')}` : ''})`);
   }
   log('');
@@ -115,13 +152,13 @@ export async function importJamendo(env, { counts = {}, creditsFile = 'jamendo-c
       const t = picked[next++];
       if (have.has(t.name)) { skipped++; continue; }
       try {
-        const r = await fetch(t.url, { signal: AbortSignal.timeout(120_000) });
+        const r = await fetchRetrying(t.url, { timeout: 120_000, pauseMs });
         if (!r.ok) throw new Error(`download ${r.status}`);
         const buf = Buffer.from(await r.arrayBuffer());
         if (!buf.length || buf.length > MAX_SONG_BYTES) throw new Error(`size ${buf.length}`);
         await store.put(t.name, buf);
         added++; log(`  ✔ ${t.name}`);
-      } catch (e) { failed++; t.failed = true; log(`  ✘ ${t.name}: ${e.message}`); }
+      } catch (e) { failed++; t.failed = true; log(`  ✘ ${t.name}: ${reason(e)}`); }
     }
   }));
 
@@ -155,5 +192,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   rl.close();
   try { const r = await importJamendo(env, { counts }); process.exit(r.failed && !r.added ? 1 : 0); }
-  catch (e) { console.error('\n' + e.message); process.exit(1); }
+  catch (e) { console.error('\n' + reason(e)); process.exit(1); }
 }

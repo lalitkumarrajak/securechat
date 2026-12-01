@@ -7,10 +7,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileName, importJamendo, okLicence } from '../scripts/songs-import-jamendo.mjs';
+import { fileName, importJamendo, okLicence, reason } from '../scripts/songs-import-jamendo.mjs';
 
 let api, base, songsDir, credits;
-const asked = [];
+const asked = [], hits = {};
 const BY = 'http://creativecommons.org/licenses/by/3.0/', NC_SA = 'https://creativecommons.org/licenses/by-nc-sa/4.0/', ND = 'http://creativecommons.org/licenses/by-nd/3.0/';
 const track = (id, name, artist, license_ccurl, extra = {}) => ({ id, name, artist_name: artist, license_ccurl, audiodownload_allowed: true, audiodownload: `${base}/dl/${id}.mp3`, shareurl: `https://www.jamendo.com/track/${id}`, ...extra });
 
@@ -18,12 +18,16 @@ before(async () => {
   api = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     asked.push(u);
+    const hit = (hits[u.pathname + u.search] = (hits[u.pathname + u.search] || 0) + 1);
+    // A playlist whose connection always breaks, and one and a download that fail once and then work.
+    if (u.searchParams.get('id') === '12') return req.socket.destroy();
+    if ((u.searchParams.get('id') === '11' || u.pathname === '/dl/4.mp3') && hit === 1) return res.writeHead(503).end('busy');
     if (u.pathname.startsWith('/dl/')) return res.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end('mp3 ' + u.pathname);
     if (u.searchParams.get('client_id') !== 'test-client') return res.writeHead(200).end(JSON.stringify({ headers: { status: 'failed', error_message: 'Your credential is not authorized.' }, results: [] }));
     let results = [];
     if (u.pathname === '/playlists/') {
       const name = u.searchParams.get('namesearch');
-      results = (name === 'birthday' ? [10, 11] : name === 'romantic' ? [20] : name === 'love' ? [21] : []).map((id) => ({ id: String(id), name: `${name} ${id}` }));
+      results = (name === 'birthday' ? [10, 12, 11] : name === 'romantic' ? [20] : name === 'love' ? [21] : []).map((id) => ({ id: String(id), name: `${name} ${id}` }));
     } else if (u.pathname === '/playlists/tracks/') {
       const tracks = {
         10: [
@@ -57,8 +61,12 @@ describe('jamendo import', () => {
   it('brings in each mood’s allowed tracks once, writes the credits, and skips them the next time', async () => {
     const env = { JAMENDO_CLIENT_ID: 'test-client', JAMENDO_API_URL: base, SONGS_DIR: songsDir };
     const counts = { birthday: 2, celebration: 5, romantic: 5, bollywood: 0 };
-    const r = await importJamendo(env, { counts, creditsFile: credits, log: () => {} });
+    const lines = [];
+    const r = await importJamendo(env, { counts, creditsFile: credits, log: (l) => lines.push(l), pauseMs: 1 });
     assert.deepEqual(r, { added: 3, skipped: 0, failed: 0, picked: 3 });
+    // playlist 12 never answers: skipped and said, the rest still come in; 11 and download 4 worked the second time
+    assert.ok(lines.some((l) => /birthday: 2 tracks .*1 search or playlist could not be read: fetch failed \(\w+\)/.test(l)), lines.join('\n'));
+    assert.ok(hits['/playlists/tracks/?client_id=test-client&format=json&id=12&audiodlformat=mp32'] === 3); // tried 3 times
     // romantic: 6 (1 is there already)
     assert.deepEqual(fs.readdirSync(songsDir).sort(), ['Cake Time Party - Di.mp3', 'Happy Day - Ana.mp3', 'Moonlight - Fa.mp3']);
     assert.equal(fs.readFileSync(path.join(songsDir, 'Moonlight - Fa.mp3'), 'utf8'), 'mp3 /dl/6.mp3');
@@ -73,9 +81,14 @@ describe('jamendo import', () => {
     assert.equal(csv.length, 4);
     assert.ok(csv.some((l) => l.includes('"Moonlight"') && l.includes('"Fa"') && l.includes(NC_SA) && l.includes('https://www.jamendo.com/track/6')));
 
-    const again = await importJamendo(env, { counts, creditsFile: credits, log: () => {} });
+    const again = await importJamendo(env, { counts, creditsFile: credits, log: () => {}, pauseMs: 1 });
     assert.deepEqual(again, { added: 0, skipped: 3, failed: 0, picked: 3 });
     assert.equal(fs.readFileSync(credits, 'utf8').trim().split('\n').length, 4); // credits not doubled
+  });
+
+  it('names the network’s reason instead of just "fetch failed"', () => {
+    assert.equal(reason(Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) })), 'fetch failed (ECONNRESET)');
+    assert.equal(reason(new Error('Jamendo 404')), 'Jamendo 404');
   });
 
   it('says so when Jamendo turns the client id down', async () => {
