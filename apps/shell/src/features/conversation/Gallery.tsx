@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as D from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 import { Spinner } from '@sanga/ui/button';
+import { ZoomImage } from '@sanga/ui/viewer';
 import { senderOf } from '../../lib/controls';
 import { findMessage, photoKeys } from '../../lib/engine';
 import { savePhotos } from '../../lib/files';
@@ -40,7 +41,10 @@ export function Gallery({ peer, start }: { peer: string; start: string }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  const { dx, dragging, handlers } = useSwipe(prev, next);
+  const [zoomed, setZoomed] = useState(false);
+  useEffect(() => setZoomed(false), [i]);
+  // Zoomed in, a drag looks around the photo; only at full view does it swipe to the next one.
+  const { dx, dragging, handlers } = useSwipe(zoomed ? null : prev, zoomed ? null : next);
 
   const cur = msgs[keys[i]];
   const group = useApp((s) => (isGroup(peer) ? s.groups[groupIdOf(peer)] : undefined));
@@ -69,9 +73,11 @@ export function Gallery({ peer, start }: { peer: string; start: string }) {
         <div className={`flex h-full ${dragging ? '' : 'transition-transform duration-200 ease-out'}`}
           style={{ transform: `translateX(calc(${-100 * i}% + ${dx}px))` }}>
           {keys.map((k, n) => (
-            <div key={k} className="grid h-full w-full shrink-0 place-items-center p-2" aria-hidden={n !== i}>
+            <div key={k} className="relative grid h-full w-full shrink-0 place-items-center p-2" aria-hidden={n !== i}>
               {Math.abs(n - i) <= 2 && (msgs[k]
-                ? <img src={msgs[k].src} alt={n === i ? t('Photo {n} of {total}', { n: i + 1, total: keys.length }) : ''} draggable={false} className="max-h-full max-w-full object-contain" />
+                ? n === i
+                  ? <ZoomImage url={msgs[k].src!} alt={t('Photo {n} of {total}', { n: i + 1, total: keys.length })} onZoom={setZoomed} />
+                  : <img src={msgs[k].src} alt={n === i ? t('Photo {n} of {total}', { n: i + 1, total: keys.length }) : ''} draggable={false} className="max-h-full max-w-full object-contain" />
                 : <Spinner className="size-8" />)}
             </div>
           ))}

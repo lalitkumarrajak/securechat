@@ -251,6 +251,7 @@ test('Split: an expense paid from the bank comes out of it, and goes back when d
   await acc().getByRole('button', { name: 'All accounts' }).click();
 
   await tab(P, 'Split').click();
+  if (await split.getByRole('button', { name: 'Back to groups' }).isVisible()) await split.getByRole('button', { name: 'Back to groups' }).click(); // still in the group from before
   await split.getByRole('button', { name: /Flat/ }).click();
   await split.getByText('Electricity').click();
   await P.page.getByRole('button', { name: 'Delete' }).click();
@@ -287,6 +288,7 @@ test('a Split expense on a credit card: on its next bill, changed with it, and g
 
   // Changed in Split: the card follows.
   await tab(P, 'Split').click();
+  if (await split.getByRole('button', { name: 'Back to groups' }).isVisible()) await split.getByRole('button', { name: 'Back to groups' }).click(); // still in the group from before
   await split.getByRole('button', { name: /Flat/ }).click();
   await split.getByText('Groceries').click();
   await P.page.getByRole('button', { name: 'Edit' }).click();
@@ -312,6 +314,7 @@ test('a Split expense on a credit card: on its next bill, changed with it, and g
   await Q.ctx.close();
 
   await tab(P, 'Split').click();
+  if (await split.getByRole('button', { name: 'Back to groups' }).isVisible()) await split.getByRole('button', { name: 'Back to groups' }).click(); // still in the group from before
   await split.getByRole('button', { name: /Flat/ }).click();
   await expect(split.getByText('Groceries')).toHaveCount(0, { timeout: 15_000 });
   await openApp(P, 'Accounts');

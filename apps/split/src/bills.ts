@@ -42,4 +42,4 @@ export async function prepareBill(file: File): Promise<Bill> {
   return { mime: 'image/jpeg', data: await toB64(blob) };
 }
 
-export const billUrl = (b: Bill) => URL.createObjectURL(new Blob([C.unb64(b.data) as BlobPart], { type: b.mime }));
+export const billBlob = (b: Bill) => new Blob([C.unb64(b.data) as BlobPart], { type: b.mime });

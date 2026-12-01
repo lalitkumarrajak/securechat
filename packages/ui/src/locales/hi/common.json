@@ -9,5 +9,17 @@
   "last seen {date}": "आख़िरी बार {date} को देखा गया",
   "just now": "अभी",
   "{n}m": "{n} मि.",
-  "{n}h": "{n} घं."
+  "{n}h": "{n} घं.",
+  "Download": "डाउनलोड",
+  "This PDF can’t be shown. Download it to open it.": "यह PDF नहीं दिखाई जा सकती। खोलने के लिए डाउनलोड करें।",
+  "Page {i} of {n}": "पेज {i} / {n}",
+  "Zoom out": "ज़ूम आउट",
+  "Fit to screen": "स्क्रीन में फ़िट करें",
+  "Zoom in": "ज़ूम इन",
+  "This PDF is locked": "यह PDF लॉक है",
+  "Enter its password to open it.": "खोलने के लिए इसका पासवर्ड डालें।",
+  "PDF password": "PDF पासवर्ड",
+  "That password didn’t open it.": "उस पासवर्ड से यह नहीं खुली।",
+  "Open": "खोलें",
+  "Page {n}": "पेज {n}"
 }

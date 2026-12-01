@@ -3,7 +3,7 @@
 // the money went by day, month or any period, with charts. Groups are end-to-end encrypted (store.ts).
 // A separate Sanga app: the shell loads it when the Split tab is opened, and it also runs on its own
 // at /apps/split/.
-import { t, tx, useI18n } from '@sanga/i18n';
+import { t, useI18n } from '@sanga/i18n';
 import { UI_DICTS } from '@sanga/ui/locale';
 import { SPLIT_DICTS } from './locale';
 import { useEffect, useState } from 'react';
@@ -14,7 +14,6 @@ import { cn } from '@sanga/ui/utils';
 import { useSplit, startSplit } from './store';
 import { startLedger, useLedger as useMoney } from '@sanga/ledger';
 import { reconcile } from './PaidFrom';
-import { Empty } from './Empty';
 import { GroupList } from './GroupList';
 import { GroupView } from './GroupView';
 import { InsightsTab } from './InsightsTab';
@@ -53,7 +52,8 @@ function SplitAppInner({ onClose, tab, params }: AppProps) {
 
   return (
     <div className="flex min-h-0 flex-1 bg-bg">
-      <aside className={cn('min-h-0 w-full flex-col border-line md:flex md:w-[380px] md:shrink-0 md:border-r', open ? 'hidden' : 'flex')}>
+      {/* One thing at a time, on every screen: the groups, or the group you opened (full width). */}
+      <aside className={cn('mx-auto min-h-0 w-full max-w-3xl flex-col', open ? 'hidden' : 'flex')}>
         <header className="flex h-16 shrink-0 items-center gap-1 px-3">
           {!tab && <IconButton label={t('Back')} onClick={onClose}><ArrowLeft /></IconButton>}
           <h1 className={cn('min-w-0 flex-1 truncate text-xl font-bold tracking-tight', tab && 'pl-2')}>{t('Split')}</h1>
@@ -67,19 +67,18 @@ function SplitAppInner({ onClose, tab, params }: AppProps) {
         </div>
       </aside>
 
-      <main className={cn('min-h-0 min-w-0 flex-1 flex-col', open ? 'flex' : 'hidden md:flex')}>
+      <main className={cn('min-h-0 min-w-0 flex-1 flex-col', open ? 'flex' : 'hidden')}>
         {pane.kind === 'group' && <GroupView key={pane.gid} gid={pane.gid} start={pane.start} onBack={back} onGone={back} />}
         {pane.kind === 'insights' && (
           <>
             <header className="flex h-16 shrink-0 items-center gap-1 px-2">
-              <IconButton label={t('Back to groups')} onClick={back} className="md:hidden"><ArrowLeft /></IconButton>
+              <IconButton label={t('Back to groups')} onClick={back}><ArrowLeft /></IconButton>
               <h2 className="px-2 text-lg font-bold tracking-tight">{t('My spending')}</h2>
               <span className="text-sm text-muted">{t('your share, spending groups')}</span>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto"><InsightsTab scope={{ kind: 'all' }} /></div>
           </>
         )}
-        {pane.kind === 'none' && <Empty emoji="🧾" title={t('Pick a group')}>{tx('Or tap {link} to see where your money goes across all of them.', { link: <b>{t('My spending')}</b> })}</Empty>}
       </main>
 
       <DraftDialog draft={creating ? null : draft} onClose={() => setDraft(null)} onNew={() => setCreating(true)}

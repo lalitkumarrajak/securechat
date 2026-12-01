@@ -10,6 +10,12 @@ export function useSwipe(onPrev: (() => void) | null, onNext: (() => void) | nul
   const handlers = {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button > 0) return;
+      // A second finger: it's a pinch (to zoom), not a swipe.
+      if (start.current && start.current.id !== e.pointerId) {
+        const el = e.currentTarget as HTMLElement;
+        if (el.hasPointerCapture?.(start.current.id)) el.releasePointerCapture(start.current.id);
+        start.current = null; setDragging(false); setDx(0); return;
+      }
       start.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, horizontal: null };
     },
     onPointerMove: (e: React.PointerEvent) => {

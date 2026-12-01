@@ -15,7 +15,8 @@
     "./tabs": "./src/tabs.tsx",
     "./format": "./src/format.ts",
     "./utils": "./src/utils.ts",
-    "./locale": "./src/locale.ts"
+    "./locale": "./src/locale.ts",
+    "./viewer": "./src/viewer.tsx"
   },
   "dependencies": {
     "@sanga/i18n": "*"

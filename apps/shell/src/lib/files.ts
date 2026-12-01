@@ -84,7 +84,7 @@ export const fileExt = (name: string, mime: string) =>
   (/\.([a-z0-9]{1,5})$/i.exec(name)?.[1] || mime.split('/')[1] || 'file').toUpperCase().slice(0, 5);
 
 // Decoded by hand: fetch() on a data: URL is blocked by the connect-src 'self' policy.
-function dataUrlBlob(src: string) {
+export function dataUrlBlob(src: string) {
   const comma = src.indexOf(',');
   return new Blob([unb64(src.slice(comma + 1)) as Uint8Array<ArrayBuffer>], { type: src.slice(5, comma).replace(/;base64$/, '') });
 }

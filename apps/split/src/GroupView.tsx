@@ -20,7 +20,7 @@ import { PeopleTab } from './PeopleTab';
 /** A tab's name: on a phone the icon sits above a small label, so five of them fit and read at a glance. */
 function TabLabel({ icon: Icon, badge = 0, confirm, children }: { icon: typeof Bell; badge?: number; confirm?: boolean; children: string }) {
   return (
-    <span className="relative flex flex-col items-center gap-0.5 text-[11px] leading-tight sm:flex-row sm:gap-0 sm:text-sm">
+    <span className="relative flex flex-col items-center gap-0.5 text-[11px] leading-tight sm:flex-row sm:gap-0 sm:text-sm sm:whitespace-nowrap">
       <Icon className="size-[18px] sm:hidden" aria-hidden />{children}
       {badge > 0 && <span className="absolute -top-1 left-1/2 ml-1.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white sm:-top-1.5 sm:-right-4 sm:left-auto sm:ml-0" aria-label={confirm ? t('{n} to confirm', { n: badge }) : t('{n} new', { n: badge })}>{badge}</span>}
     </span>

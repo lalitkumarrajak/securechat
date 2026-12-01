@@ -155,6 +155,7 @@ test('insights: where the money went, by category and over time, for any period'
   await split(A).getByRole('button', { name: 'My spending' }).click();
   await expect(split(A).getByRole('heading', { name: 'My spending' })).toBeVisible();
   await expect(split(A).getByRole('region', { name: 'Spending by category' })).toContainText('Food & drink');
+  await split(A).getByRole('button', { name: 'Back to groups' }).click(); // one pane at a time: back to the list
   expect(A.errors).toEqual([]);
   expect(B.errors).toEqual([]);
 });
@@ -234,6 +235,7 @@ test('lending with several people: who owes whom, person to person, in the group
   await expect(settle.getByRole('listitem').filter({ hasText: 'Vikram' })).not.toContainText('Rohan');
 
   // My spending: the same, across lending groups, with the group's name
+  await split(A).getByRole('button', { name: 'Back to groups' }).click();
   await split(A).getByRole('button', { name: 'My spending' }).first().click();
   const lent = split(A).getByRole('region', { name: 'Lent & borrowed' });
   await expect(lent).toContainText('Vikram owes you');

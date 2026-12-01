@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { useApp } from '../../state/app';
 import { ContactPanel } from '../conversation/ContactPanel';
 import { PhotoViewer } from '../conversation/PhotoViewer';
+import { DocViewer } from '../conversation/DocViewer';
 import { ProfileCard } from '../friends/ProfileCard';
 import { PhotoGallery } from '../conversation/PhotoGallery';
 import { NewGameDialog } from '../games/NewGameDialog';
@@ -40,6 +41,7 @@ export function Overlays() {
       <NewGameDialog />
       <ProfileCard />
       <PhotoViewer />
+      <DocViewer />
       <PhotoGallery />
       {gameOpen && <Suspense fallback={null}><GameScreen /></Suspense>}
       {soloOpen && <Suspense fallback={null}><SoloScreen /></Suspense>}

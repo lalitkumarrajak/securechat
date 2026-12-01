@@ -17,10 +17,11 @@ interface ChatUi {
   sheetAlbum: Msg[] | null; // …on an album: the photos sent together
   verify: boolean;         // security code dialog
   viewer: string | null;   // full-screen photo (profile photos)
+  doc: { name: string; mime: string; size: number; src: string } | null; // a PDF or photo sent as a file, full screen
   gallery: { peer: string; k: string } | null; // a chat's photos, full screen, starting at this one
   profile: string | null;  // someone's profile card (tapped their photo)
 }
-export const useChatUi = create<ChatUi>(() => ({ forward: null, info: null, picker: null, sheet: null, sheetAlbum: null, verify: false, viewer: null, gallery: null, profile: null }));
+export const useChatUi = create<ChatUi>(() => ({ forward: null, info: null, picker: null, sheet: null, sheetAlbum: null, verify: false, viewer: null, doc: null, gallery: null, profile: null }));
 export const setChatUi = useChatUi.setState;
 
 /** Full-screen photo, swiping through the rest of the chat's photos. */
