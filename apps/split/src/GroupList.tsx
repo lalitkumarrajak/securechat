@@ -17,7 +17,7 @@ function Card({ g, active, onOpen }: { g: GroupData; active: boolean; onOpen: ()
     const ex = Object.values(g.expenses).filter((e) => !e.deleted), st = Object.values(g.settles).filter((s) => !s.deleted);
     return { net: balances(ex, st)[me] ?? 0, month: sum(inRange(linesOf(g.gid, ex, 'share', me).filter((l) => isSpending(l.cat)), rangeFor('month'))), count: ex.length };
   }, [g, me]);
-  if (!meta) return <li className="px-4 py-3 text-sm text-muted">{t('Opening a group…')}</li>;
+  if (!meta) return null;
   const kind = kindOf(meta), kindInfo = GROUP_KINDS.find((k) => k.id === kind)!;
   return (
     <li>
@@ -58,7 +58,9 @@ function Placeholder() {
 export function GroupList({ active, onOpen, onNew }: { active: string | null; onOpen: (gid: string) => void; onNew: () => void }) {
   const groups = useSplit((s) => s.groups);
   const loaded = useSplit((s) => s.loaded);
-  const list = useMemo(() => Object.values(groups).sort((a, b) => (a.meta?.name ?? '').localeCompare(b.meta?.name ?? '')), [groups]);
+  // A group shows once its details (name, people) are here; one whose details never came (made, but
+  // never finished) has nothing to show, so it isn't listed rather than "opening" for ever.
+  const list = useMemo(() => Object.values(groups).filter((g) => g.meta).sort((a, b) => a.meta!.name.localeCompare(b.meta!.name)), [groups]);
   if (!loaded) return <Placeholder />;
   if (!list.length) return (
     <Empty emoji="💸" title={t('Split costs with friends')}>
