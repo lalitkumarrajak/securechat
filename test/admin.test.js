@@ -111,6 +111,18 @@ describe('admin', () => {
     for (const max of [-1, '5', 1024 ** 5 + 1]) assert.equal((await srv.api('/api/admin/storage/total', { max }, token)).status, 400);
     // Not the admin: refused.
     assert.equal((await srv.api('/api/admin/storage/total', { max: 1e9 }, a.token)).status, 403);
+
+    // Everyone's default: changes what people without their own space get, and what's given out.
+    assert.equal((await srv.api('/api/admin/storage/default', { max: 900 }, token)).status, 200);
+    const d = await get();
+    assert.deepEqual([d.defaultMax, d.defaultCustom, d.defaultDefault], [900, true, 2250]);
+    assert.equal(d.given, d.people * 900);
+    assert.equal((await srv.api('/api/drive/usage', undefined, a.token)).data.max, 900);
+    assert.equal((await srv.api('/api/admin/storage/default', { max: 7000 }, token)).status, 400); // more than the total
+    assert.equal((await srv.api('/api/admin/storage/default', { max: -5 }, token)).status, 400);
+    assert.equal((await srv.api('/api/admin/storage/default', { max: 900 }, a.token)).status, 403);
+    assert.equal((await srv.api('/api/admin/storage/default', { max: null }, token)).status, 200);
+    assert.equal((await srv.api('/api/drive/usage', undefined, a.token)).data.max, 2250);
   });
 });
 

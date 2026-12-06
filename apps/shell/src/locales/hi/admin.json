@@ -32,5 +32,8 @@
   "Space (TB)": "जगह (TB)",
   "Less than is used now: no one can add files until some are deleted.": "यह अभी के इस्तेमाल से कम है: कुछ फ़ाइलें हटने तक कोई नई फ़ाइल नहीं जोड़ पाएगा।",
   "That’s more than the Google Drive has": "यह Google Drive की जगह से ज़्यादा है",
-  "This kind of Google file can’t be opened here": "इस तरह की Google फ़ाइल यहाँ नहीं खुल सकती"
+  "This kind of Google file can’t be opened here": "इस तरह की Google फ़ाइल यहाँ नहीं खुल सकती",
+  "Change space for each person": "हर व्यक्ति की जगह बदलें",
+  "Space for each person": "हर व्यक्ति के लिए जगह",
+  "For everyone you haven’t given their own space.": "उन सबके लिए जिन्हें आपने अलग से जगह नहीं दी है।"
 }

@@ -7,7 +7,7 @@ import { USER_RE } from './config.js';
 import { ctx } from './context.js';
 import { getProfile } from './profiles.js';
 import { rateLimited, readJson, sendJson } from './http.js';
-import { driveQuotas, driveSetup, saveDriveQuotas, saveTotalLimit, totalLimit } from './drive.js';
+import { defaultLimit, driveQuotas, driveSetup, saveDefaultLimit, saveDriveQuotas, saveTotalLimit, totalLimit } from './drive.js';
 import { isAdmin } from './isAdmin.js';
 
 /** Answers 403 and returns false unless `me` is the admin. */
@@ -36,11 +36,11 @@ export const routes = {
     if (!(await admin(res, me))) return;
     if (rateLimited('admin-storage:' + me, 60, 60e3)) return sendJson(res, 429, { error: 'Slow down' });
     const { maxEach, maxAll, asFiles, kind } = driveSetup;
-    const [usage, names, quotas, { bytes: total }, totalMax, drive] = await Promise.all([
-      ctx.db.all('driveUsageAll'), ctx.db.all('allUsernames'), driveQuotas(), ctx.db.get('driveTotal'), totalLimit(), driveSpace(),
+    const [usage, names, quotas, { bytes: total }, totalMax, each, drive] = await Promise.all([
+      ctx.db.all('driveUsageAll'), ctx.db.all('allUsernames'), driveQuotas(), ctx.db.get('driveTotal'), totalLimit(), defaultLimit(), driveSpace(),
     ]);
     // Given out: everyone's limit added up (what they could use if each filled their own).
-    const given = names.reduce((sum, { username }) => sum + (custom(quotas[username]) ? quotas[username] : maxEach), 0);
+    const given = names.reduce((sum, { username }) => sum + (custom(quotas[username]) ? quotas[username] : each), 0);
     const used = new Map(usage.map((r) => [r.username, r]));
     // People using space first, most first; then everyone else by name.
     const all = [...new Set([...usage.map((r) => r.username), ...names.map((r) => r.username)])]
@@ -48,11 +48,11 @@ export const routes = {
       .slice(0, MAX_USERS_SHOWN);
     const users = await Promise.all(all.map(async (u) => {
       const r = used.get(u), q = quotas[u];
-      return { u, name: (await getProfile(u).catch(() => null))?.name || '', used: asFiles(r?.bytes ?? 0), files: Number(r?.files ?? 0), max: asFiles(custom(q) ? q : maxEach), custom: custom(q) };
+      return { u, name: (await getProfile(u).catch(() => null))?.name || '', used: asFiles(r?.bytes ?? 0), files: Number(r?.files ?? 0), max: asFiles(custom(q) ? q : each), custom: custom(q) };
     }));
     sendJson(res, 200, {
       kind, drive, used: asFiles(total), totalMax: asFiles(totalMax), totalDefault: asFiles(maxAll), totalCustom: totalMax !== maxAll,
-      given: asFiles(given), defaultMax: asFiles(maxEach), users, people: names.length,
+      given: asFiles(given), defaultMax: asFiles(each), defaultDefault: asFiles(maxEach), defaultCustom: each !== maxEach, users, people: names.length,
     });
   },
 
@@ -71,6 +71,20 @@ export const routes = {
     else quotas[u] = Math.round(max * ratio);
     await saveDriveQuotas(quotas);
     console.log(`admin: ${me} set ${u}'s Drive space to ${max === null ? 'the default' : `${max} bytes`}`);
+    sendJson(res, 200, {});
+  },
+
+  // The space each person gets unless you gave them their own: `max` in bytes of files, up to the total;
+  // or null to go back to the server's (DRIVE_MAX_BYTES, or 50 GB with Google Drive).
+  'POST /api/admin/storage/default': async (req, res, me) => {
+    if (!(await admin(res, me))) return;
+    if (rateLimited('admin-storage-set:' + me, 60, 60e3)) return sendJson(res, 429, { error: 'Slow down' });
+    const { max } = await readJson(req, 200);
+    const { ratio } = driveSetup;
+    if (max !== null && (typeof max !== 'number' || !Number.isFinite(max) || max < 0)) return sendJson(res, 400, { error: 'Bad request' });
+    if (max !== null && Math.round(max * ratio) > await totalLimit()) return sendJson(res, 400, { error: 'That’s more than all of Drive has' });
+    await saveDefaultLimit(max === null ? null : Math.round(max * ratio));
+    console.log(`admin: ${me} set everyone's default Drive space to ${max === null ? 'the default' : `${max} bytes`}`);
     sendJson(res, 200, {});
   },
 

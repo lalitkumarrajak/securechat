@@ -62,13 +62,20 @@ export const saveDriveQuotas = (q) => ctx.db.run('setConfig', QUOTAS_KEY, JSON.s
 /** `u`'s own limit, as stored bytes: what the admin set, or everyone's default. */
 // Space for everyone together, as the admin set it instead of maxAll (stored bytes).
 const TOTAL_KEY = 'drive_total_max';
-export async function totalLimit() {
-  const v = (await ctx.db.get('getConfig', TOTAL_KEY))?.value;
-  const n = v ? Number(v) : NaN; // '' (back to the default) or never set: maxAll
-  return Number.isSafeInteger(n) && n >= 0 ? n : maxAll;
+// And the space each person gets unless the admin gave them their own, instead of maxEach.
+const EACH_KEY = 'drive_default_max';
+/** A size the admin set (stored bytes) under `key`, or `fallback`: '' (back to the default) or never set. */
+async function setSize(key, fallback) {
+  const v = (await ctx.db.get('getConfig', key))?.value;
+  const n = v ? Number(v) : NaN;
+  return Number.isSafeInteger(n) && n >= 0 ? n : fallback;
 }
-export const saveTotalLimit = (n) => (n == null ? ctx.db.run('setConfig', TOTAL_KEY, '') : ctx.db.run('setConfig', TOTAL_KEY, String(n)));
-const limitOf = async (u) => { const q = (await driveQuotas())[u]; return Number.isSafeInteger(q) && q >= 0 ? q : maxEach; };
+const saveSize = (key, n) => ctx.db.run('setConfig', key, n == null ? '' : String(n));
+export const totalLimit = () => setSize(TOTAL_KEY, maxAll);
+export const saveTotalLimit = (n) => saveSize(TOTAL_KEY, n);
+export const defaultLimit = () => setSize(EACH_KEY, maxEach);
+export const saveDefaultLimit = (n) => saveSize(EACH_KEY, n);
+const limitOf = async (u) => { const q = (await driveQuotas())[u]; return Number.isSafeInteger(q) && q >= 0 ? q : defaultLimit(); };
 
 const fileOf = (url) => {
   const f = url.searchParams.get('file');

@@ -17,7 +17,7 @@ interface Person { u: string; name: string; used: number; files: number; max: nu
 interface Storage {
   kind: 'gdrive' | 'r2' | 'db';
   drive: { limit: number | null; usage: number; inDrive: number; trash: number } | { error: true } | null;
-  used: number; totalMax: number; totalDefault: number; totalCustom: boolean; given: number; defaultMax: number; users: Person[]; people: number;
+  used: number; totalMax: number; totalDefault: number; totalCustom: boolean; given: number; defaultMax: number; defaultDefault: number; defaultCustom: boolean; users: Person[]; people: number;
 }
 
 const GB = 1024 ** 3;
@@ -46,6 +46,7 @@ export function StoragePage() {
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<Person | null>(null);
   const [editingTotal, setEditingTotal] = useState(false);
+  const [editingDefault, setEditingDefault] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -104,7 +105,10 @@ export function StoragePage() {
                       : t('{left} not given to anyone yet', { left: fmtBytes(data.totalMax - data.given) })}
                   </p>
                 </div>
-                <Button variant="outline" className="mt-3 w-full" onClick={() => setEditingTotal(true)}>{t('Change total space')}</Button>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <Button variant="outline" className="sm:flex-1" onClick={() => setEditingTotal(true)}>{t('Change total space')}</Button>
+                  <Button variant="outline" className="sm:flex-1" onClick={() => setEditingDefault(true)}>{t('Change space for each person')}</Button>
+                </div>
               </div>
 
               <div className="relative">
@@ -139,6 +143,11 @@ export function StoragePage() {
           onSave={async (max) => { await api('/api/admin/storage', { u: editing!.u, max }); setEditing(null); void load(); }} />
       )}
       {data && (
+        <SizeDialog open={editingDefault} title={t('Space for each person')} current={data.defaultMax}
+          note={t('For everyone you haven’t given their own space.')} cap={data.totalMax} reset={data.defaultCustom ? data.defaultDefault : null} onClose={() => setEditingDefault(false)}
+          onSave={async (max) => { await api('/api/admin/storage/default', { max }); setEditingDefault(false); void load(); }} />
+      )}
+      {data && (
         <SizeDialog open={editingTotal} title={t('Total space for everyone')} current={data.totalMax} used={data.used} unit="TB"
           cap={drive?.limit ?? 1024 ** 5} reset={data.totalCustom ? data.totalDefault : null} onClose={() => setEditingTotal(false)}
           onSave={async (max) => { await api('/api/admin/storage/total', { max }); setEditingTotal(false); void load(); }} />
@@ -153,19 +162,19 @@ const UNITS = { GB, TB: 1024 ** 4 };
 interface SaveSize { (max: number | null): Promise<unknown> }
 
 /** A size to type in (GB, or TB for the total), with quick steps, a "back to the default" and Save. */
-function SizeDialog({ open, title, current, cap, used, files, unit = 'GB', reset, onSave, onClose }: {
-  open: boolean; title: string; current: number; cap: number; used: number; files?: number; unit?: keyof typeof UNITS;
+function SizeDialog({ open, title, current, cap, used, files, note, unit = 'GB', reset, onSave, onClose }: {
+  open: boolean; title: string; current: number; cap: number; used?: number; files?: number; note?: string; unit?: keyof typeof UNITS;
   reset: number | null; onSave: SaveSize; onClose: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }} title={title}>
-      {open && <SizeForm current={current} cap={cap} used={used} files={files} unit={unit} reset={reset} onSave={onSave} onClose={onClose} />}
+      {open && <SizeForm current={current} cap={cap} used={used} files={files} note={note} unit={unit} reset={reset} onSave={onSave} onClose={onClose} />}
     </Dialog>
   );
 }
 
-function SizeForm({ current, cap, used, files, unit, reset, onSave, onClose }: {
-  current: number; cap: number; used: number; files?: number; unit: keyof typeof UNITS;
+function SizeForm({ current, cap, used, files, note, unit, reset, onSave, onClose }: {
+  current: number; cap: number; used?: number; files?: number; note?: string; unit: keyof typeof UNITS;
   reset: number | null; onSave: SaveSize; onClose: () => void;
 }) {
   const size = UNITS[unit];
@@ -182,7 +191,7 @@ function SizeForm({ current, cap, used, files, unit, reset, onSave, onClose }: {
   const steps = unit === 'TB' ? [-1, -0.5, 0.5, 1] : [-10, -1, 1, 10];
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (valid) void save(Math.round(n * size)); }}>
-      <p className="text-sm text-muted">{files != null ? t('Uses {used} in {n} files.', { used: fmtBytes(used), n: files }) : t('In use now: {used}', { used: fmtBytes(used) })}</p>
+      <p className="text-sm text-muted">{note ?? (files != null ? t('Uses {used} in {n} files.', { used: fmtBytes(used ?? 0), n: files }) : t('In use now: {used}', { used: fmtBytes(used ?? 0) }))}</p>
       <div>
         <Label htmlFor="limit-size" hint={t('up to {max}', { max: fmtBytes(cap) })}>{unit === 'TB' ? t('Space (TB)') : t('Space (GB)')}</Label>
         <Input id="limit-size" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)} />
@@ -192,7 +201,7 @@ function SizeForm({ current, cap, used, files, unit, reset, onSave, onClose }: {
               className="rounded-full bg-panel-2 px-3 py-1 text-sm hover:bg-hover">{d > 0 ? `+${d}` : d} {unit}</button>
           ))}
         </div>
-        {valid && n * size < used && <p className="mt-1.5 text-xs text-danger">{files != null ? t('Less than they use now: they can’t add files until they delete some.') : t('Less than is used now: no one can add files until some are deleted.')}</p>}
+        {valid && used != null && n * size < used && <p className="mt-1.5 text-xs text-danger">{files != null ? t('Less than they use now: they can’t add files until they delete some.') : t('Less than is used now: no one can add files until some are deleted.')}</p>}
         {!valid && text.trim() !== '' && <p className="mt-1.5 text-xs text-danger" role="alert">{t('Enter a size from 0 to {max}', { max: fmtBytes(cap) })}</p>}
       </div>
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
