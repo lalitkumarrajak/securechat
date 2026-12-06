@@ -8,6 +8,7 @@ import { Input, Label } from '@sanga/ui/input';
 import { balances, CAT_COLORS, CURRENCIES, kindOf, type Category } from './model';
 import { KindPicker } from './KindPicker';
 import { useLedger, useMe, useNames } from './hooks';
+import { PersonDot } from './PersonDot';
 import { leaveGroup, newId, save, type GroupData } from './store';
 import { download, expensesCsv } from './exportCsv';
 import { GROUP_EMOJIS } from './emojis';
@@ -16,7 +17,7 @@ import { GROUP_EMOJIS } from './emojis';
 export function GroupSettings({ g, open, onClose, onLeft }: { g: GroupData; open: boolean; onClose: () => void; onLeft: () => void }) {
   const me = useMe();
   const name = useNames();
-  const { meta, expenses, settles, person } = useLedger(g);
+  const { meta, expenses, settles, people, person } = useLedger(g);
   const [catName, setCatName] = useState('');
   const [catEmoji, setCatEmoji] = useState('🏷️');
   const [catColor, setCatColor] = useState(CAT_COLORS[0]);
@@ -64,6 +65,27 @@ export function GroupSettings({ g, open, onClose, onLeft }: { g: GroupData; open
           <Label htmlFor="gc" hint={expenses.length ? t('fixed once there are expenses') : undefined}>{t('Currency')}</Label>
           <select id="gc" value={meta.currency} disabled={expenses.length > 0 || settles.length > 0} onChange={(e) => set({ currency: e.target.value })}
             className="h-11 w-full rounded-xl border border-line bg-panel-2 px-3 disabled:opacity-60">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+        </div>
+
+        <div>
+          <Label hint={t('untick anyone who’s away')}>{t('In new expenses')}</Label>
+          <ul className="divide-y divide-line rounded-xl border border-line">
+            {people.filter((p) => !p.gone).map((p) => {
+              const away = meta.away ?? [];
+              const on = !away.includes(p.id);
+              return (
+                <li key={p.id}>
+                  <label className="flex cursor-pointer items-center gap-3 px-3 py-2">
+                    <input type="checkbox" checked={on} className="size-4 accent-[var(--accent)]"
+                      onChange={() => { const next = on ? [...away, p.id] : away.filter((x) => x !== p.id); const { away: _a, ...rest } = meta; save(g.gid, next.length ? { ...rest, away: next } : rest); }} />
+                    <PersonDot p={p} name={name(p)} size={28} />
+                    <span className={`min-w-0 flex-1 truncate text-sm ${on ? '' : 'text-muted'}`}>{name(p)}</span>
+                    {!on && <span className="text-xs text-muted">{t('away')}</span>}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
         <div>

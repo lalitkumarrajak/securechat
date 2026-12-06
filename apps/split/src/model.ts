@@ -31,6 +31,8 @@ export interface Meta {
   type: 'meta'; id: 'meta'; name: string; emoji: string; currency: string;
   kind?: GroupKind;
   people: Person[]; cats: Category[]; edited: number;
+  /** Person ids left unticked when a new expense is added (e.g. someone away for a few days). */
+  away?: string[];
 }
 
 export interface Expense {

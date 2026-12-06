@@ -145,5 +145,8 @@
   "{from} owes {to}": "{from} ने {to} ला द्यायचे आहे",
   "{back} of {lent} paid back": "{lent} पैकी {back} परत केले",
   "You owe {to}": "तुम्हाला {to} ला द्यायचे आहे",
-  "{from} owes you": "{from} ने तुम्हाला द्यायचे आहे"
+  "{from} owes you": "{from} ने तुम्हाला द्यायचे आहे",
+  "In new expenses": "नवीन खर्चांमध्ये",
+  "untick anyone who’s away": "जो बाहेर आहे त्याची खूण काढा",
+  "away": "बाहेर"
 }

@@ -51,10 +51,13 @@ function Form({ g, expense, onClose }: { g: GroupData; expense: Expense; onClose
   const ref = refOf(g.gid, expense.id);
   const paidFrom = usePaidFrom(ref, currency);
   // Lending: what's lent is owed by the others, not shared with whoever paid (until you change the split).
-  const others = (payer: string) => { const o = choices.filter((p) => !p.gone && p.id !== payer).map((p) => p.id); return o.length ? o : [payer]; };
+  // People set as away in the group settings start unticked on a new expense (everyone, if that leaves no one).
+  const away = new Set(meta?.away ?? []);
+  const present = (ids: string[]) => { const h = ids.filter((id) => !away.has(id)); return h.length ? h : ids; };
+  const others = (payer: string) => { const o = present(choices.filter((p) => !p.gone && p.id !== payer).map((p) => p.id)); return o.length ? o : [payer]; };
   const [splitTouched, setSplitTouched] = useState(false);
   const [draft, setDraft] = useState<SplitDraft>(() => {
-    const who = Object.keys(expense.owed).length ? Object.keys(expense.owed) : kind === 'lending' ? others(expense.paidBy) : choices.filter((p) => !p.gone).map((p) => p.id);
+    const who = Object.keys(expense.owed).length ? Object.keys(expense.owed) : kind === 'lending' ? others(expense.paidBy) : present(choices.filter((p) => !p.gone).map((p) => p.id));
     const texts = Object.keys(expense.owed).length
       ? Object.fromEntries(Object.entries(expense.values).map(([id, v]) => [id, expense.mode === 'exact' ? toInput(v, currency) : expense.mode === 'percent' ? String(v / 100) : String(v)]))
       : {};
