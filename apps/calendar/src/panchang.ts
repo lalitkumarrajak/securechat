@@ -246,13 +246,18 @@ function observe(m: LunarMonth, tithi: number, kala: Kala, p: Place, minHours = 
 }
 
 /** Holika Dahan: Purnima in the evening, after Bhadra (the first half of Purnima). If Bhadra lasts
- *  past midnight, the bonfire waits for the next evening. */
+ *  past midnight, the bonfire waits for the next evening when Purnima still holds then, or lasts
+ *  three and a half prahars (of four in the day) after that sunrise with a longer Pratipada after
+ *  it (Nirnaya Sindhu); if not, it's lit that first evening all the same. */
 function holikaDay(m: LunarMonth, p: Place) {
   const o = observe(m, 15, 'pradosh', p);
   const bhadraEnds = o.start + (o.end - o.start) / 2;
   const midnight = dayStart(addDays(o.key, 1));
-  const key = bhadraEnds <= midnight ? o.key : addDays(o.key, 1);
-  return { key, at: Math.max(sun(key, p).set, key === o.key ? bhadraEnds : 0) };
+  const next = addDays(o.key, 1), s2 = sun(next, p);
+  const pratipadaEnds = when(elongation, 12, o.end + DAY, TITHI_RATE);
+  const waits = s2.set < o.end || (o.end - s2.rise >= 3.5 * (s2.set - s2.rise) / 4 && pratipadaEnds - o.end > o.end - o.start);
+  const key = bhadraEnds <= midnight || !waits ? o.key : next;
+  return { key, at: Math.max(sun(key, p).set, key !== o.key ? 0 : bhadraEnds <= midnight ? bhadraEnds : o.start) };
 }
 
 const yearCache = new Map<string, Observance[]>();

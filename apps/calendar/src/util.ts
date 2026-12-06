@@ -1,7 +1,8 @@
 // Small helpers the calendar's screens share.
 import { useMemo } from 'react';
 import { locale, t } from '@sanga/i18n';
-import { addDays, observances, type Observance } from './panchang';
+import { addDays, dayKey, observances, type Group, type Observance } from './panchang';
+import type { Place } from './astro';
 import { eventsByDay, useCal } from './model';
 
 export const BRAND = 'linear-gradient(135deg, #fb923c, #f43f5e 55%, #be185d)';
@@ -11,22 +12,35 @@ export const longDay = (key: string) => new Date(`${key}T12:00:00`).toLocaleDate
 export const shortDay = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 export const monthTitle = (ym: string) => new Date(`${ym}-01T12:00:00`).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
 
+/** Festivals and fasts from `from` to `to` (YYYY-MM-DD), of the kinds in `show`, by day, in order.
+ *  Every Gregorian year the range touches, so a range across the new year (or longer) misses nothing. */
+export function observancesBetween(from: string, to: string, place: Place, show: Group[], style: 'amanta' | 'purnimanta') {
+  const map = new Map<string, Observance[]>();
+  for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
+    for (const o of observances(y, place, style)) {
+      if (o.day < from || o.day > to || !show.includes(o.group)) continue;
+      if (!map.has(o.day)) map.set(o.day, []);
+      map.get(o.day)!.push(o);
+    }
+  }
+  return map;
+}
+
 /** Festivals and fasts from `from` to `to` (YYYY-MM-DD), the kinds chosen in settings, by day. */
 export function useObservances(from: string, to: string) {
   const place = useCal((s) => s.settings.place);
   const show = useCal((s) => s.settings.show);
   const style = useCal((s) => s.settings.monthStyle);
-  return useMemo(() => {
-    const years = [...new Set([Number(from.slice(0, 4)), Number(to.slice(0, 4))])];
-    const map = new Map<string, Observance[]>();
-    for (const o of years.flatMap((y) => observances(y, place, style))) {
-      if (o.day < from || o.day > to || !show.includes(o.group)) continue;
-      if (!map.has(o.day)) map.set(o.day, []);
-      map.get(o.day)!.push(o);
-    }
-    return map;
-  }, [from, to, place, show, style]);
+  return useMemo(() => observancesBetween(from, to, place, show, style), [from, to, place, show, style]);
 }
+
+/** How far ahead the upcoming list first reaches, and how much more each "Show more" adds. */
+export const UPCOMING_MONTHS = 6;
+/** The last day of an upcoming list from `from` reaching `months` ahead. */
+export const upcomingTo = (from: string, months: number) => {
+  const [y, m, d] = from.split('-').map(Number);
+  return addDays(dayKey(new Date(y, m - 1 + months, d)), -1);
+};
 
 /** Your events from `from` to `to`, by day. */
 export function useEvents(from: string, to: string) {

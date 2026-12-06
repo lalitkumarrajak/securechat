@@ -16,6 +16,9 @@ describe('festivals', () => {
     [2026, 'maha-shivratri', '2026-02-15'], [2026, 'holi', '2026-03-04'], [2026, 'raksha-bandhan', '2026-08-28'],
     [2026, 'janmashtami', '2026-09-04'], [2026, 'ganesh-chaturthi', '2026-09-14'], [2026, 'navratri', '2026-10-11'],
     [2026, 'dussehra', '2026-10-20'], [2026, 'karva-chauth', '2026-10-29'], [2026, 'diwali', '2026-11-08'],
+    // 2027: Bhadra runs past midnight on Holika Dahan's evening, and Purnima is over by the next sunset.
+    [2027, 'maha-shivratri', '2027-03-06'], [2027, 'holika-dahan', '2027-03-21'], [2027, 'holi', '2027-03-22'],
+    [2027, 'vasant-panchami', '2027-02-11'], [2027, 'ram-navami', '2027-04-15'], [2027, 'diwali', '2027-10-29'],
   ];
   for (const [y, id, day] of cases) it(`${id} ${y}`, () => expect(dayOf(y, id)).toBe(day));
 

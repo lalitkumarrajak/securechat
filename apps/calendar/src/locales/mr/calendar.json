@@ -1,5 +1,4 @@
 {
-  "Nothing in the next two months yet.": "पुढच्या दोन महिन्यांत अजून काही नाही.",
   "Open {day}": "{day} उघडा",
   "Fast": "उपवास",
   "Repeats": "पुन्हा होते",
@@ -256,5 +255,7 @@
   "Stop repeating after this day": "या दिवसानंतर पुनरावृत्ती थांबवा",
   "Repeating fasts": "पुन्हा येणारे उपवास",
   "Next: {day}": "पुढचा: {day}",
-  "Every {name}": "प्रत्येक {name}"
+  "Every {name}": "प्रत्येक {name}",
+  "Nothing coming up yet.": "पुढे अजून काही नाही.",
+  "Show more": "आणखी दाखवा"
 }

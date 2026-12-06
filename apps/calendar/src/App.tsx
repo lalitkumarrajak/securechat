@@ -87,6 +87,13 @@ function CalendarAppInner({ onClose, params, tab }: AppProps) {
               <DayDetail onBill={openCards} day={selected} onAdd={() => add()} onEdit={edit} onLogFast={logFast} onEditFast={setFast} />
             </div>
           )}
+          {/* Under the month: everything coming up, festivals, fasts and your own events, in order. */}
+          {view === 'month' && (
+            <section aria-label={t('Upcoming')} className="mt-6">
+              <h2 className="mb-2 px-1 text-sm font-semibold text-muted">{t('Upcoming')}</h2>
+              <Agenda onDay={openDay} onEdit={edit} />
+            </section>
+          )}
           {view === 'agenda' && <div className="mt-4"><Agenda onDay={openDay} onEdit={edit} /></div>}
           {view === 'fasts' && <div className="mt-4"><FastTracker onOpen={setFast} /></div>}
         </div>
