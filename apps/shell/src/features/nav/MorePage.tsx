@@ -1,9 +1,9 @@
 // The More tab: Sanga's apps that don't have a tab of their own along the bottom, as big tiles in their
 // own colours (the landing page's). Each opens with a Back button that returns here; More stays lit.
 import type { ReactNode } from 'react';
-import { ArrowRight, Gamepad2, HardDrive, KeyRound, Landmark, NotebookPen } from 'lucide-react';
+import { ArrowRight, Database, Gamepad2, HardDrive, KeyRound, Landmark, NotebookPen } from 'lucide-react';
 import { go } from '../../lib/nav';
-import { setApp } from '../../state/app';
+import { setApp, useApp } from '../../state/app';
 import { AppTabs, useGamesDue } from './AppTabs';
 import { t, tn } from '@sanga/i18n';
 
@@ -11,6 +11,7 @@ const DOTS = 'radial-gradient(circle, rgba(255,255,255,0.09) 0 1.5px, transparen
 
 export function MorePage() {
   const gamesDue = useGamesDue();
+  const admin = useApp((s) => !!s.me?.admin); // the server checks again on every request
   const tile = (name: string, text: string, icon: ReactNode, bg: string, open: () => void, badge?: ReactNode) => (
     <li key={name}>
       <button onClick={open} style={{ background: `${DOTS}, ${bg}` }}
@@ -39,6 +40,7 @@ export function MorePage() {
           {tile(t('Money'), t('Banks, cards, cash and bills'), <Landmark />, 'linear-gradient(140deg, #0ea5e9, #1e3a8a)', () => go('accounts'))}
           {tile(t('Passwords'), t('Logins to copy or open in a tap'), <KeyRound />, 'linear-gradient(140deg, #10b981, #065f46)', () => go('passwords'))}
           {tile(t('Drive'), t('Your files and folders, with previews'), <HardDrive />, 'linear-gradient(140deg, #6366f1, #312e81)', () => go('drive'))}
+          {admin && tile(t('Storage'), t('Drive space for everyone'), <Database />, 'linear-gradient(140deg, #64748b, #1e293b)', () => go('storage'))}
         </ul>
       </div>
       <AppTabs />

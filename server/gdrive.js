@@ -152,5 +152,11 @@ export function gdriveFromEnv(env = process.env) {
       return res ? Buffer.from(await res.arrayBuffer()) : null;
     },
     async del(id) { await call('DELETE', `${API}/files/${encodeURIComponent(id)}`, { ok404: true }); },
+    /** The Google account's space: its plan's limit (null when unlimited) and what's used, in bytes. */
+    async quota() {
+      const { storageQuota: q = {} } = await (await call('GET', `${API}/about?fields=storageQuota`)).json();
+      const n = (v) => (v == null || v === '' ? null : Number(v));
+      return { limit: n(q.limit), usage: n(q.usage) ?? 0, inDrive: n(q.usageInDrive) ?? 0, trash: n(q.usageInDriveTrash) ?? 0 };
+    },
   };
 }

@@ -5,7 +5,7 @@ import { getApp, setApp, type Section } from '../state/app';
 
 export const sectionFromHash = (): Section => {
   const h = location.hash.slice(1);
-  return h === 'profile' || h === 'games' || h === 'diary' || h === 'calendar' || h === 'split' || h === 'accounts' || h === 'passwords' || h === 'drive' || h === 'more' ? h : 'chat';
+  return h === 'profile' || h === 'games' || h === 'diary' || h === 'calendar' || h === 'split' || h === 'accounts' || h === 'passwords' || h === 'drive' || h === 'storage' || h === 'more' ? h : 'chat';
 };
 
 const base = () => location.pathname + location.search;

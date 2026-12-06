@@ -401,6 +401,9 @@ const SQL = {
   delDriveFile: 'DELETE FROM drive_chunks WHERE username = ? AND file = ?',
   driveFileChunks: 'SELECT idx, ref FROM drive_chunks WHERE username = ? AND file = ?',
   driveTotal: 'SELECT COALESCE(SUM(size), 0) AS bytes FROM drive_chunks',
+  // The admin's storage page: space and files per person, and everyone who has an account.
+  driveUsageAll: 'SELECT username, COALESCE(SUM(size), 0) AS bytes, COUNT(DISTINCT file) AS files FROM drive_chunks GROUP BY username',
+  allUsernames: 'SELECT username FROM users ORDER BY username LIMIT 10000',
   // Pieces still kept in the database, once files go to R2: moved there a few at a time.
   driveInDb: "SELECT username, file, idx, body FROM drive_chunks WHERE body <> '' LIMIT ?",
   driveMoved: "UPDATE drive_chunks SET body = '', size = ?, ref = ? WHERE username = ? AND file = ? AND idx = ?",
@@ -839,6 +842,11 @@ async function openMongo(uri) {
     delDriveFile: async (u, file) => changes((await driveChunks.deleteMany({ username: u, file })).deletedCount),
     driveFileChunks: async (u, file) => (await driveChunks.find({ username: u, file }, { projection: { idx: 1, ref: 1 } }).toArray()).map((d) => ({ idx: d.idx, ref: d.ref ?? '' })),
     driveTotal: async () => ({ bytes: (await driveChunks.aggregate([{ $group: { _id: null, bytes: { $sum: '$size' } } }]).next())?.bytes ?? 0 }),
+    driveUsageAll: async () => (await driveChunks.aggregate([
+      { $group: { _id: '$username', bytes: { $sum: '$size' }, files: { $addToSet: '$file' } } },
+      { $project: { _id: 0, username: '$_id', bytes: 1, files: { $size: '$files' } } },
+    ]).toArray()),
+    allUsernames: async () => (await users.find({}, { projection: { _id: 1 } }).sort({ _id: 1 }).limit(10000).toArray()).map((d) => ({ username: d._id })),
     driveInDb: async (limit) => (await driveChunks.find({ body: { $ne: '' } }).limit(limit).toArray())
       .map((d) => ({ username: d.username, file: d.file, idx: d.idx, body: d.body })),
     driveMoved: async (size, ref, u, file, idx) => changes((await driveChunks.updateOne({ _id: `${u}|${file}|${idx}` }, { $set: { body: '', size, ref } })).modifiedCount),

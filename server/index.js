@@ -25,6 +25,7 @@ import { routes as itemRoutes } from './items.js';
 import { routes as splitRoutes } from './split.js';
 import { moveDriveOut, tidyDrive, PUBLIC as DRIVE_PUBLIC, storage as driveStorage, routes as driveRoutes } from './drive.js';
 import { routes as reminderRoutes, startReminders } from './reminders.js';
+import { routes as adminRoutes } from './admin.js';
 import { purgeStories, routes as storyRoutes } from './stories.js';
 import { handlers as callHandlers, onClose as callClosed, onConnect as callConnected, PUBLIC as CALL_PUBLIC, routes as callRoutes } from './calls.js';
 import { handlers as messageHandlers } from './messages.js';
@@ -65,7 +66,7 @@ for (const r of CALL_PUBLIC) PUBLIC_ROUTES.add(r); // Decline, on a call's notif
 const handlers = { ...messageHandlers, ...gameHandlers, ...callHandlers };
 
 // ---------- HTTP ----------
-const routes = { ...authRoutes, ...profileRoutes, ...friendRoutes, ...pushRoutes, ...gifRoutes, ...songRoutes, ...songLibraryRoutes, ...previewRoutes, ...groupRoutes, ...noteRoutes, ...itemRoutes, ...splitRoutes, ...driveRoutes, ...reminderRoutes, ...storyRoutes, ...callRoutes };
+const routes = { ...authRoutes, ...profileRoutes, ...friendRoutes, ...pushRoutes, ...gifRoutes, ...songRoutes, ...songLibraryRoutes, ...previewRoutes, ...groupRoutes, ...noteRoutes, ...itemRoutes, ...splitRoutes, ...driveRoutes, ...reminderRoutes, ...storyRoutes, ...callRoutes, ...adminRoutes };
 
 async function handleHttp(req, res) {
   const url = new URL(req.url, 'http://x');

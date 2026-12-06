@@ -7,6 +7,7 @@ import { SplitPage } from './split/SplitPage';
 import { AccountsPage } from './accounts/AccountsPage';
 import { PasswordsPage } from './passwords/PasswordsPage';
 import { DrivePage } from './drive/DrivePage';
+import { StoragePage } from './admin/StoragePage';
 import { ProfilePage } from './profile/ProfilePage';
 import { getApp, setApp, useApp } from '../state/app';
 import { go } from '../lib/nav';
@@ -33,6 +34,7 @@ export function Main() {
       {section === 'accounts' && <AccountsPage />}
       {section === 'passwords' && <PasswordsPage />}
       {section === 'drive' && <DrivePage />}
+      {section === 'storage' && <StoragePage />}
       {section === 'profile' && <ProfilePage />}
       {section === 'more' && <MorePage />}
       {section === 'games' && <Suspense fallback={<GamesSkeleton />}><GamesHub /></Suspense>}

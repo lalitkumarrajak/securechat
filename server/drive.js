@@ -48,6 +48,20 @@ const GB = 1024 ** 3; // as the app shows sizes, so "50 GB" reads 50 GB
 const [MAX_BYTES, MAX_TOTAL] = gd ? [50 * GB, 1024 * GB] : r2 ? [2 * GB, 9 * GB] : [200e6, 250e6];
 const maxEach = env('DRIVE_MAX_BYTES', MAX_BYTES), maxAll = env('DRIVE_TOTAL_MAX_BYTES', MAX_TOTAL);
 
+// Space the admin gave particular people instead of maxEach (admin.js), as stored bytes, kept in the
+// config table as one JSON object { username: bytes }.
+const QUOTAS_KEY = 'drive_quotas';
+export async function driveQuotas() {
+  const row = await ctx.db.get('getConfig', QUOTAS_KEY);
+  try {
+    const o = row ? JSON.parse(row.value) : {};
+    return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+  } catch { return {}; }
+}
+export const saveDriveQuotas = (q) => ctx.db.run('setConfig', QUOTAS_KEY, JSON.stringify(q));
+/** `u`'s own limit, as stored bytes: what the admin set, or everyone's default. */
+const limitOf = async (u) => { const q = (await driveQuotas())[u]; return Number.isSafeInteger(q) && q >= 0 ? q : maxEach; };
+
 const fileOf = (url) => {
   const f = url.searchParams.get('file');
   return typeof f === 'string' && FILE_RE.test(f) ? f : null;
@@ -92,7 +106,7 @@ export const routes = {
   'GET /api/drive/usage': async (req, res, me) => {
     const [{ bytes }, { bytes: total }] = await Promise.all([ctx.db.get('driveStats', me), ctx.db.get('driveTotal')]);
     // Your room is your own limit, or what's left for everyone if that's less.
-    const max = Math.min(maxEach, Number(bytes) + Math.max(0, maxAll - Number(total)));
+    const max = Math.min(await limitOf(me), Number(bytes) + Math.max(0, maxAll - Number(total)));
     sendJson(res, 200, { used: asFiles(bytes), max: asFiles(max) });
   },
 
@@ -187,9 +201,9 @@ export const routes = {
     if (typeof body !== 'string' || !body || body.length > MAX_CHUNK || !B64_RE.test(body)) return sendJson(res, 400, { error: 'That piece is too big' });
     const buf = storage ? Buffer.from(body, 'base64') : null;
     const size = buf ? buf.length : body.length;
-    const [{ bytes }, { bytes: total }, old] = await Promise.all([ctx.db.get('driveStats', me), ctx.db.get('driveTotal'), ctx.db.get('driveChunkSize', me, file, i)]);
+    const [{ bytes }, { bytes: total }, old, mine] = await Promise.all([ctx.db.get('driveStats', me), ctx.db.get('driveTotal'), ctx.db.get('driveChunkSize', me, file, i), limitOf(me)]);
     const was = Number(old?.size ?? 0);
-    if (Number(bytes) - was + size > maxEach) return sendJson(res, 400, { error: 'Your Drive is full. Delete some files first.' });
+    if (Number(bytes) - was + size > mine) return sendJson(res, 400, { error: 'Your Drive is full. Delete some files first.' });
     if (Number(total) - was + size > maxAll) return sendJson(res, 400, { error: 'Drive is full for now. Delete some files first.' });
     let ref = '';
     if (buf) { try { ref = await storage.put(me, file, i, buf); } catch (e) { return unreachable(res, e); } }
@@ -213,6 +227,9 @@ export const routes = {
     sendJson(res, 200, {});
   },
 };
+
+/** For the admin's storage page: where files go, the limits, and the Google Drive itself when it's the store. */
+export const driveSetup = { gd, ratio: RATIO, maxEach, maxAll, asFiles, kind: gd ? 'gdrive' : r2 ? 'r2' : 'db' };
 
 /** In Google Drive: pieces saved loose in "Sanga Drive" before there was a folder per person move into theirs. */
 export const tidyDrive = () => (gd ? gd.tidy() : Promise.resolve(0));

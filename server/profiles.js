@@ -4,6 +4,7 @@ import { ctx } from './context.js';
 import { B64_RE, USER_RE } from './config.js';
 import { readJson, sendBody, sendJson } from './http.js';
 import { online, send, sendTo, broadcastPresence, isShownOnline, hooks } from './hub.js';
+import { isAdmin } from './isAdmin.js';
 
 const DEFAULT_PRIVACY = { lastSeen: true, receipts: true };
 const cache = new Map(); // username -> parsed profile
@@ -88,7 +89,7 @@ export const routes = {
     const p = await getProfile(me);
     const user = await ctx.db.get('getUser', me);
     // Your own encrypted key backup, and your verified email (only ever shown to you).
-    sendJson(res, 200, { u: me, name: p.name, about: p.about, privacy: p.privacy, mutes: p.mutes, av: await avatarVersion(me), encPriv: user?.enc_priv, email: user?.email || null });
+    sendJson(res, 200, { u: me, name: p.name, about: p.about, privacy: p.privacy, mutes: p.mutes, av: await avatarVersion(me), encPriv: user?.enc_priv, email: user?.email || null, ...(await isAdmin(me) && { admin: true }) });
   },
 
   'POST /api/profile': async (req, res, me) => {
