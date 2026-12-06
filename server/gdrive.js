@@ -21,7 +21,7 @@ export function gdriveFromEnv(env = process.env) {
   const folderName = env.GDRIVE_FOLDER?.trim() || 'Sanga Drive';
 
   // ---------- access ----------
-  let token = null; // { value, exp }
+  let token = null; // { value, exp, scope }
   async function accessToken(fresh = false) {
     if (!fresh && token && token.exp > Date.now()) return token.value;
     const res = await fetch(TOKEN, {
@@ -35,7 +35,7 @@ export function gdriveFromEnv(env = process.env) {
       // invalid_grant: the sign-in was withdrawn or expired (e.g. the consent screen left in "Testing").
       throw new Error(`Google sign-in failed (${data.error || res.status}): run npm run google-drive-login again`);
     }
-    token = { value: data.access_token, exp: Date.now() + (Number(data.expires_in) || 3600) * 1000 - 60_000 };
+    token = { value: data.access_token, exp: Date.now() + (Number(data.expires_in) || 3600) * 1000 - 60_000, scope: String(data.scope ?? '') };
     return token.value;
   }
 
@@ -152,6 +152,41 @@ export function gdriveFromEnv(env = process.env) {
       return res ? Buffer.from(await res.arrayBuffer()) : null;
     },
     async del(id) { await call('DELETE', `${API}/files/${encodeURIComponent(id)}`, { ok404: true }); },
+    /** Whether the sign-in may read the whole Drive (drive.readonly or drive), not only Sanga's own files. */
+    async canBrowse() {
+      await accessToken();
+      return token.scope.split(/\s+/).some((s) => s === 'https://www.googleapis.com/auth/drive.readonly' || s === 'https://www.googleapis.com/auth/drive');
+    },
+    /** One page of the Drive, folders first: what's in `folder` ('root': My Drive), or what matches `q`. */
+    async browse({ folder = 'root', q = '', pageToken = '' } = {}) {
+      const query = q ? `name contains ${quote(q)} and trashed = false` : `${quote(folder)} in parents and trashed = false`;
+      const page = await (await call('GET', `${API}/files?${new URLSearchParams({
+        q: query, spaces: 'drive', orderBy: 'folder,name_natural', pageSize: '200',
+        fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,parents)', ...(pageToken ? { pageToken } : {}),
+      })}`)).json();
+      return {
+        next: page.nextPageToken || '',
+        files: (page.files ?? []).map((f) => ({ id: f.id, name: String(f.name ?? ''), mime: f.mimeType || '', size: Number(f.size) || 0, modified: Date.parse(f.modifiedTime) || 0, folder: f.mimeType === FOLDER })),
+      };
+    },
+    /** A file's or folder's name, type, size and parent; null if there's none. */
+    async meta(id) {
+      const res = await call('GET', `${API}/files/${encodeURIComponent(id)}?fields=id,name,mimeType,size,parents,trashed`, { ok404: true });
+      if (!res) return null;
+      const f = await res.json();
+      return { id: f.id, name: String(f.name ?? ''), mime: f.mimeType || '', size: Number(f.size) || 0, parent: f.parents?.[0] ?? '', folder: f.mimeType === FOLDER };
+    },
+    /** The file's bytes as Google sends them (a Response to pipe on), as `exportAs` for a Google Doc;
+     *  `range` passed on for video. No overall time limit: big files take as long as they take. */
+    async stream(id, { exportAs = '', range = '', signal } = {}) {
+      const url = exportAs
+        ? `${API}/files/${encodeURIComponent(id)}/export?${new URLSearchParams({ mimeType: exportAs })}`
+        : `${API}/files/${encodeURIComponent(id)}?alt=media`;
+      const go = async (fresh) => fetch(url, { signal, headers: { Authorization: `Bearer ${await accessToken(fresh)}`, ...(range ? { Range: range } : {}) } });
+      let res = await go(false);
+      if (res.status === 401) res = await go(true);
+      return res;
+    },
     /** The Google account's space: its plan's limit (null when unlimited) and what's used, in bytes. */
     async quota() {
       const { storageQuota: q = {} } = await (await call('GET', `${API}/about?fields=storageQuota`)).json();

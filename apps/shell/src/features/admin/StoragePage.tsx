@@ -17,7 +17,7 @@ interface Person { u: string; name: string; used: number; files: number; max: nu
 interface Storage {
   kind: 'gdrive' | 'r2' | 'db';
   drive: { limit: number | null; usage: number; inDrive: number; trash: number } | { error: true } | null;
-  used: number; totalMax: number; defaultMax: number; users: Person[]; people: number;
+  used: number; totalMax: number; totalDefault: number; totalCustom: boolean; given: number; defaultMax: number; users: Person[]; people: number;
 }
 
 const GB = 1024 ** 3;
@@ -45,6 +45,7 @@ export function StoragePage() {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<Person | null>(null);
+  const [editingTotal, setEditingTotal] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -94,6 +95,16 @@ export function StoragePage() {
                 <p className="mt-1 text-2xl font-bold tabular-nums">{fmtBytes(data.used)} <span className="text-base font-normal text-muted">/ {fmtBytes(data.totalMax)}</span></p>
                 <div className="mt-2"><Bar used={data.used} max={data.totalMax} /></div>
                 <p className="mt-2 text-sm text-muted">{t('{n} people · {max} each unless you change it', { n: data.people, max: fmtBytes(data.defaultMax) })}</p>
+                <div className="mt-4 border-t border-line pt-3">
+                  <p className="text-sm">{t('Given out: {given} of {total}', { given: fmtBytes(data.given), total: fmtBytes(data.totalMax) })}</p>
+                  <div className="mt-2"><Bar used={data.given} max={data.totalMax} /></div>
+                  <p className="mt-2 text-xs text-muted">
+                    {data.given > data.totalMax
+                      ? t('More than the total: if everyone filled their space, Drive would be full before that.')
+                      : t('{left} not given to anyone yet', { left: fmtBytes(data.totalMax - data.given) })}
+                  </p>
+                </div>
+                <Button variant="outline" className="mt-3 w-full" onClick={() => setEditingTotal(true)}>{t('Change total space')}</Button>
               </div>
 
               <div className="relative">
@@ -121,51 +132,74 @@ export function StoragePage() {
           )}
         </div>
       </div>
-      {data && <LimitDialog person={editing} data={data} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
+      {data && (
+        <SizeDialog open={!!editing} title={editing ? t('Space for {name}', { name: editing.name || editing.u }) : ''} key={editing?.u ?? ''}
+          current={editing?.max ?? 0} cap={data.totalMax} used={editing?.used ?? 0} files={editing?.files ?? 0}
+          reset={editing?.custom ? data.defaultMax : null} onClose={() => setEditing(null)}
+          onSave={async (max) => { await api('/api/admin/storage', { u: editing!.u, max }); setEditing(null); void load(); }} />
+      )}
+      {data && (
+        <SizeDialog open={editingTotal} title={t('Total space for everyone')} current={data.totalMax} used={data.used} unit="TB"
+          cap={drive?.limit ?? 1024 ** 5} reset={data.totalCustom ? data.totalDefault : null} onClose={() => setEditingTotal(false)}
+          onSave={async (max) => { await api('/api/admin/storage/total', { max }); setEditingTotal(false); void load(); }} />
+      )}
       <AppTabs />
     </section>
   );
 }
 
-function LimitDialog({ person, data, onClose, onSaved }: { person: Person | null; data: Storage; onClose: () => void; onSaved: () => void }) {
+const UNITS = { GB, TB: 1024 ** 4 };
+// A save that may fail: its message is shown in the form.
+interface SaveSize { (max: number | null): Promise<unknown> }
+
+/** A size to type in (GB, or TB for the total), with quick steps, a "back to the default" and Save. */
+function SizeDialog({ open, title, current, cap, used, files, unit = 'GB', reset, onSave, onClose }: {
+  open: boolean; title: string; current: number; cap: number; used: number; files?: number; unit?: keyof typeof UNITS;
+  reset: number | null; onSave: SaveSize; onClose: () => void;
+}) {
   return (
-    <Dialog open={!!person} onOpenChange={(o) => { if (!o) onClose(); }} title={person ? t('Space for {name}', { name: person.name || person.u }) : ''}>
-      {person && <LimitForm key={person.u} person={person} data={data} onSaved={onSaved} onClose={onClose} />}
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }} title={title}>
+      {open && <SizeForm current={current} cap={cap} used={used} files={files} unit={unit} reset={reset} onSave={onSave} onClose={onClose} />}
     </Dialog>
   );
 }
 
-function LimitForm({ person, data, onSaved, onClose }: { person: Person; data: Storage; onSaved: () => void; onClose: () => void }) {
-  const [text, setText] = useState(String(+(person.max / GB).toFixed(2)));
+function SizeForm({ current, cap, used, files, unit, reset, onSave, onClose }: {
+  current: number; cap: number; used: number; files?: number; unit: keyof typeof UNITS;
+  reset: number | null; onSave: SaveSize; onClose: () => void;
+}) {
+  const size = UNITS[unit];
+  const [text, setText] = useState(String(+(current / size).toFixed(2)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const gb = Number(text.replace(',', '.'));
-  const valid = text.trim() !== '' && Number.isFinite(gb) && gb >= 0 && gb * GB <= data.totalMax;
+  const n = Number(text.replace(',', '.'));
+  const valid = text.trim() !== '' && Number.isFinite(n) && n >= 0 && n * size <= cap;
   const save = async (max: number | null) => {
     setBusy(true); setError('');
-    try { await api('/api/admin/storage', { u: person.u, max }); onSaved(); }
+    try { await onSave(max); }
     catch (e) { setError(e instanceof Error ? e.message : t('Something went wrong')); setBusy(false); }
   };
+  const steps = unit === 'TB' ? [-1, -0.5, 0.5, 1] : [-10, -1, 1, 10];
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (valid) void save(Math.round(gb * GB)); }}>
-      <p className="text-sm text-muted">{t('Uses {used} in {n} files.', { used: fmtBytes(person.used), n: person.files })}</p>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (valid) void save(Math.round(n * size)); }}>
+      <p className="text-sm text-muted">{files != null ? t('Uses {used} in {n} files.', { used: fmtBytes(used), n: files }) : t('In use now: {used}', { used: fmtBytes(used) })}</p>
       <div>
-        <Label htmlFor="limit-gb" hint={t('up to {max}', { max: fmtBytes(data.totalMax) })}>{t('Space (GB)')}</Label>
-        <Input id="limit-gb" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+        <Label htmlFor="limit-size" hint={t('up to {max}', { max: fmtBytes(cap) })}>{unit === 'TB' ? t('Space (TB)') : t('Space (GB)')}</Label>
+        <Input id="limit-size" inputMode="decimal" autoFocus value={text} onChange={(e) => setText(e.target.value)} />
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {[-10, -1, 1, 10].map((d) => (
-            <button key={d} type="button" onClick={() => setText(String(Math.max(0, +((Number.isFinite(gb) ? gb : 0) + d).toFixed(2))))}
-              className="rounded-full bg-panel-2 px-3 py-1 text-sm hover:bg-hover">{d > 0 ? `+${d}` : d} GB</button>
+          {steps.map((d) => (
+            <button key={d} type="button" onClick={() => setText(String(Math.max(0, +((Number.isFinite(n) ? n : 0) + d).toFixed(2))))}
+              className="rounded-full bg-panel-2 px-3 py-1 text-sm hover:bg-hover">{d > 0 ? `+${d}` : d} {unit}</button>
           ))}
         </div>
-        {valid && gb * GB < person.used && <p className="mt-1.5 text-xs text-danger">{t('Less than they use now: they can’t add files until they delete some.')}</p>}
-        {!valid && text.trim() !== '' && <p className="mt-1.5 text-xs text-danger" role="alert">{t('Enter a size from 0 to {max}', { max: fmtBytes(data.totalMax) })}</p>}
+        {valid && n * size < used && <p className="mt-1.5 text-xs text-danger">{files != null ? t('Less than they use now: they can’t add files until they delete some.') : t('Less than is used now: no one can add files until some are deleted.')}</p>}
+        {!valid && text.trim() !== '' && <p className="mt-1.5 text-xs text-danger" role="alert">{t('Enter a size from 0 to {max}', { max: fmtBytes(cap) })}</p>}
       </div>
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
       <div className="flex flex-col gap-2 sm:flex-row">
-        {person.custom && <Button variant="outline" disabled={busy} onClick={() => void save(null)}>{t('Back to {max}', { max: fmtBytes(data.defaultMax) })}</Button>}
-        <Button variant="secondary" className="flex-1" onClick={onClose}>{t('Cancel')}</Button>
-        <Button type="submit" className="flex-1" disabled={!valid || busy}>{t('Save')}</Button>
+        {reset != null && <Button variant="outline" disabled={busy} onClick={() => void save(null)}>{t('Back to {max}', { max: fmtBytes(reset) })}</Button>}
+        <Button variant="secondary" className="sm:flex-1" onClick={onClose}>{t('Cancel')}</Button>
+        <Button type="submit" className="sm:flex-1" disabled={!valid || busy}>{t('Save')}</Button>
       </div>
     </form>
   );

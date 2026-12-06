@@ -1,7 +1,8 @@
 // Connects a Google account's Drive to Sanga's server, once: signs in with Google in your browser and
 // prints the GDRIVE_REFRESH_TOKEN to put in the server's environment (e.g. Render → Environment), next
 // to GDRIVE_CLIENT_ID and GDRIVE_CLIENT_SECRET. It then checks it works by finding (or making) the
-// "Sanga Drive" folder. Only the drive.file permission is asked for: Sanga sees just its own files.
+// "Sanga Drive" folder. It asks for drive.file (Sanga's own files) and drive.readonly (so the admin can look
+// through the rest of this Google Drive from Sanga Drive; read-only, nothing there can be changed).
 //
 //   npm run google-drive-login
 //   (it asks for the client id and secret, or reads GDRIVE_CLIENT_ID / GDRIVE_CLIENT_SECRET)
@@ -11,7 +12,9 @@ import { spawn } from 'node:child_process';
 import readline from 'node:readline/promises';
 import { checkDrive } from './google-drive-check.mjs';
 
-const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// drive.file: Sanga's own files (Drive's pieces, the songs). drive.readonly: the admin can look through the
+// rest of this Google Drive from Sanga Drive (server/gdriveBrowse.js), without being able to change it.
+const SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly';
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 const ask = async (q, v) => v?.trim() || (await rl.question(q)).trim();
 

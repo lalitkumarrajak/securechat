@@ -11,7 +11,8 @@ import { Avatar } from './Avatar';
 export function NoteCard({ n, active, showChat, chatName, onOpen }: { n: Listed; active: boolean; showChat: boolean; chatName: (p: string) => string; onOpen: () => void }) {
   const lines = n.text.trim().split('\n');
   const head = n.title.trim() || lines[0] || (n.mood ? t('Mood') : t('Untitled'));
-  const rest = n.title.trim() ? n.text.trim() : lines.slice(1).join('\n').trim();
+  // Only the start shows in the list (2 lines at most); the whole note opens with a tap.
+  const rest = (n.title.trim() ? n.text.trim() : lines.slice(1).join('\n').trim()).slice(0, 300);
   return (
     <button onClick={onOpen} aria-current={active || undefined}
       className={cn('priv-scope mb-2 flex w-full items-start gap-3 rounded-2xl border bg-panel p-3.5 text-left shadow-sm transition hover:-translate-y-px hover:shadow-md',
@@ -20,8 +21,8 @@ export function NoteCard({ n, active, showChat, chatName, onOpen }: { n: Listed;
         {n.mood || <NotebookPen className="size-5" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="priv block truncate font-semibold">{head}</span>
-        {rest && <span className="priv mt-0.5 line-clamp-2 block text-sm whitespace-pre-wrap text-muted">{rest}</span>}
+        <span className="priv block truncate font-semibold">{head.slice(0, 200)}</span>
+        {rest && <span className="priv mt-0.5 line-clamp-2 text-sm break-words whitespace-pre-line text-muted">{rest}</span>}
         <span className="mt-2 flex items-center gap-2 text-xs text-muted">
           {n.from ? (
             <span className="flex min-w-0 items-center gap-1 rounded-full bg-accent/10 py-0.5 pr-2 pl-0.5 text-accent-ink">

@@ -22,5 +22,15 @@
   "Back to {max}": "वापस {max} पर",
   "Drive space for everyone": "सबके लिए Drive की जगह",
   "Only the admin can do that": "यह सिर्फ़ एडमिन कर सकते हैं",
-  "That’s more than all of Drive has": "यह पूरे Drive की जगह से ज़्यादा है"
+  "That’s more than all of Drive has": "यह पूरे Drive की जगह से ज़्यादा है",
+  "Given out: {given} of {total}": "दी गई जगह: {total} में से {given}",
+  "More than the total: if everyone filled their space, Drive would be full before that.": "यह कुल से ज़्यादा है: अगर सब अपनी जगह भर दें, तो उससे पहले ही Drive भर जाएगा।",
+  "{left} not given to anyone yet": "{left} अभी किसी को नहीं दी गई",
+  "Change total space": "कुल जगह बदलें",
+  "Total space for everyone": "सबके लिए कुल जगह",
+  "In use now: {used}": "अभी इस्तेमाल में: {used}",
+  "Space (TB)": "जगह (TB)",
+  "Less than is used now: no one can add files until some are deleted.": "यह अभी के इस्तेमाल से कम है: कुछ फ़ाइलें हटने तक कोई नई फ़ाइल नहीं जोड़ पाएगा।",
+  "That’s more than the Google Drive has": "यह Google Drive की जगह से ज़्यादा है",
+  "This kind of Google file can’t be opened here": "इस तरह की Google फ़ाइल यहाँ नहीं खुल सकती"
 }

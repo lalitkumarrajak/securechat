@@ -60,6 +60,14 @@ export async function driveQuotas() {
 }
 export const saveDriveQuotas = (q) => ctx.db.run('setConfig', QUOTAS_KEY, JSON.stringify(q));
 /** `u`'s own limit, as stored bytes: what the admin set, or everyone's default. */
+// Space for everyone together, as the admin set it instead of maxAll (stored bytes).
+const TOTAL_KEY = 'drive_total_max';
+export async function totalLimit() {
+  const v = (await ctx.db.get('getConfig', TOTAL_KEY))?.value;
+  const n = v ? Number(v) : NaN; // '' (back to the default) or never set: maxAll
+  return Number.isSafeInteger(n) && n >= 0 ? n : maxAll;
+}
+export const saveTotalLimit = (n) => (n == null ? ctx.db.run('setConfig', TOTAL_KEY, '') : ctx.db.run('setConfig', TOTAL_KEY, String(n)));
 const limitOf = async (u) => { const q = (await driveQuotas())[u]; return Number.isSafeInteger(q) && q >= 0 ? q : maxEach; };
 
 const fileOf = (url) => {
@@ -106,7 +114,8 @@ export const routes = {
   'GET /api/drive/usage': async (req, res, me) => {
     const [{ bytes }, { bytes: total }] = await Promise.all([ctx.db.get('driveStats', me), ctx.db.get('driveTotal')]);
     // Your room is your own limit, or what's left for everyone if that's less.
-    const max = Math.min(await limitOf(me), Number(bytes) + Math.max(0, maxAll - Number(total)));
+    const [mine, all] = await Promise.all([limitOf(me), totalLimit()]);
+    const max = Math.min(mine, Number(bytes) + Math.max(0, all - Number(total)));
     sendJson(res, 200, { used: asFiles(bytes), max: asFiles(max) });
   },
 
@@ -201,10 +210,10 @@ export const routes = {
     if (typeof body !== 'string' || !body || body.length > MAX_CHUNK || !B64_RE.test(body)) return sendJson(res, 400, { error: 'That piece is too big' });
     const buf = storage ? Buffer.from(body, 'base64') : null;
     const size = buf ? buf.length : body.length;
-    const [{ bytes }, { bytes: total }, old, mine] = await Promise.all([ctx.db.get('driveStats', me), ctx.db.get('driveTotal'), ctx.db.get('driveChunkSize', me, file, i), limitOf(me)]);
+    const [{ bytes }, { bytes: total }, old, mine, all] = await Promise.all([ctx.db.get('driveStats', me), ctx.db.get('driveTotal'), ctx.db.get('driveChunkSize', me, file, i), limitOf(me), totalLimit()]);
     const was = Number(old?.size ?? 0);
     if (Number(bytes) - was + size > mine) return sendJson(res, 400, { error: 'Your Drive is full. Delete some files first.' });
-    if (Number(total) - was + size > maxAll) return sendJson(res, 400, { error: 'Drive is full for now. Delete some files first.' });
+    if (Number(total) - was + size > all) return sendJson(res, 400, { error: 'Drive is full for now. Delete some files first.' });
     let ref = '';
     if (buf) { try { ref = await storage.put(me, file, i, buf); } catch (e) { return unreachable(res, e); } }
     await ctx.db.run('putDriveChunk', me, file, i, buf ? '' : body, size, ref);

@@ -8,7 +8,7 @@ import { UI_DICTS } from '@sanga/ui/locale';
 import { DRIVE_DICTS } from './locale';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Check, ChevronRight, Clock, CloudUpload, FolderPlus, FolderUp, HardDrive,
+  ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Check, ChevronRight, Clock, Cloud, CloudUpload, FolderPlus, FolderUp, HardDrive,
   LayoutGrid, List, Plus, Search, Star, Trash2, Upload, Users, WifiOff, X,
 } from 'lucide-react';
 import { Button, IconButton, Spinner } from '@sanga/ui/button';
@@ -28,8 +28,9 @@ import { ShareDialog } from './ShareDialog';
 import { InfoDialog, MoveDialog, NameDialog } from './dialogs';
 import { Uploads } from './Uploads';
 import { Viewer } from './Viewer';
+import { GoogleDriveView, type GFolder } from './GoogleDrive';
 
-type View = 'drive' | 'shared' | 'recent' | 'starred' | 'trash';
+type View = 'drive' | 'shared' | 'recent' | 'starred' | 'trash' | 'google';
 type Layout = 'grid' | 'list';
 type Pop = null | { kind: 'folder' } | { kind: 'rename' | 'move' | 'info' | 'share'; e: Entry };
 
@@ -50,6 +51,10 @@ function DriveAppInner({ onClose, tab }: AppProps) {
   const [dragging, setDragging] = useState(false);
   /** In "Shared with me": the share and the folder of it you're in (null: the list of shares). */
   const [inShare, setInShare] = useState<{ share: string; folder: string } | null>(null);
+  /** The admin's own Google Drive (read-only): whether there's one to show, and the folders you went into. */
+  const [admin, setAdmin] = useState(false);
+  const [gPath, setGPath] = useState<GFolder[]>([]);
+  useEffect(() => { sdk().api<{ admin: boolean }>('/api/admin').then((r) => setAdmin(!!r.admin)).catch(() => {}); }, []);
   const filesIn = useRef<HTMLInputElement>(null), folderIn = useRef<HTMLInputElement>(null);
 
   const online = sdk().useOnline();
@@ -70,9 +75,10 @@ function DriveAppInner({ onClose, tab }: AppProps) {
   // The phone's Back steps back inside Drive (closes the preview or a window, leaves the search, goes up a
   // folder, back to My Drive from Recent, Starred or the Trash) before it leaves Drive. Like an open chat,
   // Drive adds one history entry while you're anywhere but My Drive, and puts it back after each step.
+  const readOnlyView = view === 'trash' || view === 'shared' || view === 'google';
   const atRoot = view === 'drive' && !folder && !opened && !searching && !q && !pop;
-  const now = useRef({ view, folder, opened, searching, q, pop, map, onClose, inShare, sharedList });
-  now.current = { view, folder, opened, searching, q, pop, map, onClose, inShare, sharedList };
+  const now = useRef({ view, folder, opened, searching, q, pop, map, onClose, inShare, sharedList, gPath });
+  now.current = { view, folder, opened, searching, q, pop, map, onClose, inShare, sharedList, gPath };
   const skipPop = useRef(false), leaving = useRef(false);
   useEffect(() => {
     if (!atRoot && !history.state?.drive) history.pushState({ ...history.state, drive: 1 }, '');
@@ -88,6 +94,7 @@ function DriveAppInner({ onClose, tab }: AppProps) {
       else if (c.opened) setOpened(null);
       else if (c.searching || c.q) { setQ(''); setSearching(false); }
       else if (c.view === 'drive' && c.folder) setFolder(c.map[c.folder]?.parent ?? '');
+      else if (c.view === 'google' && c.gPath.length) setGPath(c.gPath.slice(0, -1));
       else if (c.view === 'shared' && c.inShare) {
         const sh = c.sharedList.find((x) => x.id === c.inShare!.share);
         const up = sh?.m.items.find((x) => x.id === c.inShare!.folder);
@@ -123,7 +130,7 @@ function DriveAppInner({ onClose, tab }: AppProps) {
 
   const setLayout = (l: Layout) => { setLayoutS(l); keepPref('layout', l); };
   const setSort = (s: Sort) => { if (s === sort) setDesc(!desc); else { setSortS(s); setDesc(false); keepPref('sort', s); } };
-  const go = (v: View) => { setView(v); setFolder(''); setQ(''); setSearching(false); setInShare(null); if (v === 'shared') void loadShared(); };
+  const go = (v: View) => { setView(v); setFolder(''); setQ(''); setSearching(false); setInShare(null); setGPath([]); if (v === 'shared') void loadShared(); };
   const openFolder = (id: string) => { setView('drive'); setFolder(id); setQ(''); setSearching(false); };
 
   /** Shared with me: the share each item came from, and its folders' contents. */
@@ -204,7 +211,7 @@ function DriveAppInner({ onClose, tab }: AppProps) {
   const onDrop = async (ev: DragEvent) => {
     ev.preventDefault();
     setDragging(false);
-    if (view === 'trash' || view === 'shared') return;
+    if (readOnlyView) return;
     const items = [...ev.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean) as FileSystemEntry[];
     if (items.some((x) => x.isDirectory)) await uploadTree(await readEntries(items), target);
     else upload([...ev.dataTransfer.files], target);
@@ -237,8 +244,8 @@ function DriveAppInner({ onClose, tab }: AppProps) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-bg"
-      onDragEnter={(ev) => { if (hasFiles(ev) && view !== 'trash' && view !== 'shared') { ev.preventDefault(); setDragging(true); } }}
-      onDragOver={(ev) => { if (hasFiles(ev) && view !== 'trash' && view !== 'shared') { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } }}
+      onDragEnter={(ev) => { if (hasFiles(ev) && !readOnlyView) { ev.preventDefault(); setDragging(true); } }}
+      onDragOver={(ev) => { if (hasFiles(ev) && !readOnlyView) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } }}
       onDragLeave={(ev) => { if (ev.currentTarget === ev.target || !ev.currentTarget.contains(ev.relatedTarget as Node)) setDragging(false); }}
       onDrop={(ev) => void onDrop(ev)}>
       <header className="flex h-16 shrink-0 items-center gap-1 px-3">
@@ -258,13 +265,13 @@ function DriveAppInner({ onClose, tab }: AppProps) {
         {searching
           ? <IconButton label={t('Close search')} onClick={() => { setQ(''); setSearching(false); }}><X /></IconButton>
           : <IconButton label={t('Search')} onClick={() => setSearching(true)}><Search /></IconButton>}
-        {view !== 'trash' && view !== 'shared' && newMenu(<Button className="ml-1 hidden md:inline-flex"><Plus className="size-4" />{t('New')}</Button>)}
+        {!readOnlyView && newMenu(<Button className="ml-1 hidden md:inline-flex"><Plus className="size-4" />{t('New')}</Button>)}
       </header>
 
       {!online && <p className="mx-3 mb-2 flex items-center gap-2 rounded-xl bg-warn-bg px-3 py-2 text-sm"><WifiOff className="size-4" />{t('Offline. Changes are saved and sent when you’re back.')}</p>}
 
       <nav aria-label={t('Drive sections')} className="flex shrink-0 gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
-        {([['drive', t('My Drive'), <HardDrive key="d" />], ['shared', t('Shared with me'), <Users key="u" />], ['recent', t('Recent'), <Clock key="r" />], ['starred', t('Starred'), <Star key="s" />], ['trash', t('Trash'), <Trash2 key="t" />]] as const).map(([v, label, icon]) => (
+        {([['drive', t('My Drive'), <HardDrive key="d" />], ['shared', t('Shared with me'), <Users key="u" />], ['recent', t('Recent'), <Clock key="r" />], ['starred', t('Starred'), <Star key="s" />], ['trash', t('Trash'), <Trash2 key="t" />], ...(admin ? [['google', t('Google Drive'), <Cloud key="g" />]] as const : [])] as const).map(([v, label, icon]) => (
           <button key={v} type="button" onClick={() => go(v)} aria-current={view === v && !q.trim() ? 'page' : undefined}
             className={cn('flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition [&_svg]:size-4',
               view === v && !q.trim() ? 'border-transparent bg-accent/15 text-accent-ink' : 'border-line bg-panel text-muted hover:bg-hover hover:text-ink')}>
@@ -273,6 +280,7 @@ function DriveAppInner({ onClose, tab }: AppProps) {
         ))}
       </nav>
 
+      {view === 'google' ? <GoogleDriveView q={q} layout={layout} path={gPath} onPath={setGPath} /> : (<>
       <div className="flex min-h-11 shrink-0 items-center gap-1 px-3">
         <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto text-lg font-semibold [scrollbar-width:none]">
           {view === 'shared' && !q.trim() ? (
@@ -355,8 +363,9 @@ function DriveAppInner({ onClose, tab }: AppProps) {
           {usage && view === 'drive' && !q.trim() && <Usage used={usage.used} max={usage.max} />}
         </div>
       </div>
+      </>)}
 
-      {view !== 'trash' && view !== 'shared' && newMenu(
+      {!readOnlyView && newMenu(
         <button type="button" aria-label={t('New')} title={t('New')}
           className="absolute right-4 bottom-4 z-20 grid size-14 place-items-center rounded-2xl bg-accent text-white shadow-xl transition hover:brightness-110 active:scale-95 md:hidden">
           <Plus className="size-7" />

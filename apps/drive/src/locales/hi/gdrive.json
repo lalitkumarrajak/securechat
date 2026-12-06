@@ -1,0 +1,9 @@
+{
+  "Google Drive": "Google Drive",
+  "Results for “{q}”": "“{q}” के नतीजे",
+  "Sanga can’t see the rest of your Google Drive yet": "Sanga अभी आपके बाकी Google Drive को नहीं देख सकता",
+  "Google Drive isn’t set up on the server": "सर्वर पर Google Drive सेट नहीं है",
+  "Run npm run google-drive-login again and allow “See all your Google Drive files”, then put the new GDRIVE_REFRESH_TOKEN on the server.": "npm run google-drive-login फिर से चलाएँ और “See all your Google Drive files” की अनुमति दें, फिर नया GDRIVE_REFRESH_TOKEN सर्वर पर डालें।",
+  "Show more": "और दिखाएँ",
+  "Your own Google Drive, only for you. Read-only: nothing here can be changed from Sanga.": "आपका अपना Google Drive, सिर्फ़ आपके लिए। सिर्फ़ देखने के लिए: Sanga से यहाँ कुछ भी बदला नहीं जा सकता।"
+}

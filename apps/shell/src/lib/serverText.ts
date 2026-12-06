@@ -14,7 +14,7 @@ export const SERVER_TEXT = [
   tk('Enter a valid email address'), tk('This email is already used by another account'), tk('Couldn’t send the email, try again later'),
   tk('This is already your email'), tk('That code isn’t right'), tk('That code has expired, ask for a new one'),
   // the admin (admin.js)
-  tk('Only the admin can do that'), tk('That’s more than all of Drive has'),
+  tk('Only the admin can do that'), tk('That’s more than all of Drive has'), tk('That’s more than the Google Drive has'), tk('Couldn’t reach Google Drive'), tk('This kind of Google file can’t be opened here'),
   // friends (friends.js)
   tk('Not your friend'), tk('Too many requests, try later'), tk('No such user'), tk('Unblock them first'), tk("You can't add this user"),
   tk('No pending request from them'), tk('No pending request'),
