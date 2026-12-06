@@ -245,5 +245,16 @@
   "today": "आज",
   "tomorrow": "उद्या",
   "in {n} days": "{n} दिवसांत",
-  "Ek": "एका"
+  "Ek": "एका",
+  "Not logged": "नोंद केलेली नाही",
+  "Skip just this day?": "फक्त हा दिवस वगळायचा?",
+  "Only {date} is skipped. The other days stay.": "फक्त {date} वगळला जाईल. बाकीचे दिवस तसेच राहतील.",
+  "Skip this day": "हा दिवस वगळा",
+  "Stop this fast from {date} on?": "{date} पासून हा उपवास थांबवायचा?",
+  "Days you already logged stay in your log.": "ज्या दिवसांची नोंद आधीच केली आहे ते तुमच्या नोंदीत राहतील.",
+  "Stop repeating": "पुनरावृत्ती थांबवा",
+  "Stop repeating after this day": "या दिवसानंतर पुनरावृत्ती थांबवा",
+  "Repeating fasts": "पुन्हा येणारे उपवास",
+  "Next: {day}": "पुढचा: {day}",
+  "Every {name}": "प्रत्येक {name}"
 }

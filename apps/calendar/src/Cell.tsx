@@ -4,11 +4,13 @@ import { locale, t } from '@sanga/i18n';
 import { obsName, type Observance } from './panchang';
 import { COLORS, type CalEvent } from './model';
 
-export const Cell = memo(function Cell({ d, inMonth, isToday, selected, tithi, obs = [], events = [], onSelect }: {
+export const Cell = memo(function Cell({ d, inMonth, isToday, selected, tithi, obs = [], events: all = [], onSelect }: {
   d: string; inMonth: boolean; isToday: boolean; selected: boolean; tithi: number;
   obs?: Observance[]; events?: { e: CalEvent; startDay: string }[];
   onSelect: (d: string) => void;
 }) {
+  // "Every Ekadashi" of yours is already shown by the day's Ekadashi.
+  const events = all.filter(({ e }) => !e.repeat?.group || e.kind !== 'fast' || !obs.some((o) => o.group === e.repeat?.group));
   const sunday = new Date(`${d}T12:00:00`).getDay() === 0;
   const holiday = events.some((x) => x.e.kind === 'holiday') || obs.some((o) => o.group === 'national' || (o.group === 'festivals' && !o.fast && /Diwali|Holi$|Dussehra|Republic|Independence/.test(o.name)));
   const fast = obs.some((o) => o.fast) || events.some((x) => x.e.kind === 'fast');

@@ -5,7 +5,8 @@ import type { FastLog } from './model';
 import { clock } from './util';
 import { STATUS } from './fasts';
 
-export function ObservanceCard({ o, logged, onLog, onEditFast }: { o: Observance; logged?: FastLog; onLog: () => void; onEditFast: (f: FastLog) => void }) {
+/** A festival or fast on the calendar. `planned`: a repeating fast of yours falls on it ("every Ekadashi"). */
+export function ObservanceCard({ o, logged, planned, onLog, onEditFast }: { o: Observance; logged?: FastLog; planned?: boolean; onLog: () => void; onEditFast: (f: FastLog) => void }) {
   const festival = o.group === 'festivals' || o.group === 'national';
   return (
     <article className={cn('relative overflow-hidden rounded-3xl border p-4 shadow-sm',
@@ -28,6 +29,10 @@ export function ObservanceCard({ o, logged, onLog, onEditFast }: { o: Observance
             logged ? (
               <button onClick={() => onEditFast(logged)} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-sm font-semibold shadow-sm dark:bg-white/10">
                 {STATUS[logged.status].emoji} {t(STATUS[logged.status].label)}
+              </button>
+            ) : planned ? (
+              <button onClick={onLog} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-sm font-semibold shadow-sm dark:bg-white/10">
+                {STATUS.planned.emoji} {t(STATUS.planned.label)}
               </button>
             ) : (
               <button onClick={onLog} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm hover:brightness-110">

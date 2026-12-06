@@ -1,25 +1,30 @@
 import { Input } from '@sanga/ui/input';
 import { cn } from '@sanga/ui/utils';
 import { lang, locale, t, tk, tx } from '@sanga/i18n';
-import { addDays, pakshaOf, tithiName } from './panchang';
-import { ORD, ordinal, WEEKDAYS, WEEKDAYS_SHORT, type CalEvent, type Freq, type Repeat } from './model';
+import { addDays, GROUPS, pakshaOf, tithiName } from './panchang';
+import { ORD, ordinal, REPEAT_GROUPS, WEEKDAYS, WEEKDAYS_SHORT, type CalEvent, type Freq, type Repeat, type RepeatGroup } from './model';
 
 const UNITS = { daily: tk('days'), weekly: tk('weeks'), monthly: tk('months'), yearly: tk('years') };
 
-export function RepeatPicker({ e, tithi, onChange }: { e: CalEvent; tithi: number; onChange: (r: Repeat | null) => void }) {
+/** How an event repeats. With `group` (a fast like Ekadashi) the only choice is every one of those;
+ *  `noneLabel` names "no repeat" when that means stopping one that already repeats. */
+export function RepeatPicker({ e, tithi, onChange, group, noneLabel }: { e: CalEvent; tithi: number; onChange: (r: Repeat | null) => void; group?: RepeatGroup; noneLabel?: string }) {
   const r = e.repeat;
   const start = e.start.slice(0, 10);
   const wd = new Date(`${start}T12:00:00`).getDay();
   const nth = Math.ceil(Number(start.slice(8)) / 7);
   const pick = (freq: Freq | null, extra: Partial<Repeat> = {}) => onChange(freq ? { freq, interval: r?.freq === freq ? r.interval : 1, until: r?.until, count: r?.count, ...extra } : null);
-  const opts: { label: string; on: boolean; go: () => void }[] = [
-    { label: t('Does not repeat'), on: !r, go: () => pick(null) },
+  const none = { label: noneLabel ?? t('Does not repeat'), on: !r, go: () => pick(null) };
+  const opts: { label: string; on: boolean; go: () => void }[] = group ? [none,
+    { label: t('Every {name}', { name: t(GROUPS.find((g) => g.id === group)?.label ?? group) }), on: r?.group === group, go: () => pick('tithi', { tithi: REPEAT_GROUPS[group], group }) },
+  ] : [
+    none,
     { label: t('Every day'), on: r?.freq === 'daily', go: () => pick('daily') },
     { label: t('Every week on {days}', { days: t(WEEKDAYS[wd]) }), on: r?.freq === 'weekly', go: () => pick('weekly', { days: [wd] }) },
     { label: t('Every month on the {day}', { day: ordinal(Number(start.slice(8))) }), on: r?.freq === 'monthly' && !r.byWeekday, go: () => pick('monthly', { byWeekday: false }) },
     { label: t('Every month on the {nth} {weekday}', { nth: t(ORD[nth - 1]), weekday: t(WEEKDAYS[wd]) }), on: r?.freq === 'monthly' && !!r.byWeekday, go: () => pick('monthly', { byWeekday: true }) },
     { label: t('Every year on {date}', { date: new Date(`${start}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) }), on: r?.freq === 'yearly', go: () => pick('yearly') },
-    { label: t('Every lunar month on {paksha} {tithi} (Hindu calendar)', { paksha: t(pakshaOf(tithi)), tithi: t(tithiName(tithi)) }), on: r?.freq === 'tithi', go: () => pick('tithi', { tithi }) },
+    { label: t('Every lunar month on {paksha} {tithi} (Hindu calendar)', { paksha: t(pakshaOf(tithi)), tithi: t(tithiName(tithi)) }), on: r?.freq === 'tithi' && !r.group, go: () => pick('tithi', { tithi }) },
   ];
   const unit = r && r.freq !== 'tithi' ? UNITS[r.freq] : null;
   const ends = r?.until ? 'until' : r?.count ? 'count' : 'never';

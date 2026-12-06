@@ -1,14 +1,15 @@
-// Fasts: what's coming (one tap to plan one), this year's record for each kind you follow (kept,
+// Fasts: what's coming (one tap to plan one), the fasts you keep on repeat, this year's record for each kind you follow (kept,
 // partly, broken), your Ekadashi streak, and the log of every fast with how it went.
 import { useMemo } from 'react';
-import { Flame } from 'lucide-react';
+import { Flame, Repeat } from 'lucide-react';
 import { Button } from '@sanga/ui/button';
 import { cn } from '@sanga/ui/utils';
 import { t, tn } from '@sanga/i18n';
 import { addDays, GROUPS, obsName, observances, type Group, type Observance } from './panchang';
-import { newFast, save, today, useCal, type FastLog } from './model';
+import { describeRepeat, newFast, save, today, useCal, type CalEvent, type FastLog } from './model';
 import { FAST_TYPES, STATUS } from './fasts';
-import { inWords, daysUntil, shortDay, useObservances } from './util';
+import { isPlan, logFor, nextDay, occurrenceLog, planRef } from './fastPlans';
+import { inWords, daysUntil, shortDay, useEvents, useObservances } from './util';
 
 export function FastTracker({ onOpen }: { onOpen: (f: FastLog) => void }) {
   const fasts = useCal((s) => s.fasts);
@@ -17,6 +18,10 @@ export function FastTracker({ onOpen }: { onOpen: (f: FastLog) => void }) {
   const now = today();
   const year = Number(now.slice(0, 4));
   const coming = useObservances(now, addDays(now, 30));
+  const comingEvents = useEvents(now, addDays(now, 30));
+  const events = useCal((s) => s.events);
+  const plans = useMemo(() => Object.values(events).filter(isPlan).map((e) => ({ e, next: nextDay(e, now, place) })).filter((p) => p.next)
+    .sort((a, b) => a.next!.localeCompare(b.next!)), [events, now, place]);
   const logs = useMemo(() => Object.values(fasts).filter((f) => !f.deleted).sort((a, b) => b.day.localeCompare(a.day)), [fasts]);
   const byRef = useMemo(() => new Map(logs.filter((f) => f.ref).map((f) => [f.ref!, f])), [logs]);
 
@@ -41,6 +46,16 @@ export function FastTracker({ onOpen }: { onOpen: (f: FastLog) => void }) {
   }, [year, place, now, byRef]);
 
   const upcoming = [...coming.values()].flat().filter((o) => o.fast);
+  // Days of your repeating fasts in the next 30 days: on the calendar's own fast that day if it's
+  // listed (an Ekadashi), otherwise on their own.
+  const planDays = [...comingEvents].flatMap(([day, list]) => list.filter(({ e, startDay }) => isPlan(e) && startDay === day).map(({ e }) => ({ e, day, ref: planRef(e, day) })));
+  const items: ({ o: Observance; day: string } | { p: { e: CalEvent; day: string }; day: string })[] = [
+    ...upcoming.map((o) => ({ o, day: o.day })),
+    ...planDays.filter((p) => !upcoming.some((o) => o.id === p.ref)).map((p) => ({ p, day: p.day })),
+  ].sort((a, b) => a.day.localeCompare(b.day));
+  const chip = (log: FastLog | undefined, open: () => void) => (
+    <button onClick={open} className={cn('rounded-full px-3 py-1 text-sm font-medium', STATUS[log?.status ?? 'planned'].tone)}>{t(STATUS[log?.status ?? 'planned'].label)}</button>
+  );
 
   return (
     <div className="space-y-4">
@@ -63,10 +78,25 @@ export function FastTracker({ onOpen }: { onOpen: (f: FastLog) => void }) {
 
       <section>
         <h3 className="mb-2 px-1 font-semibold">{t('Coming up')}</h3>
-        {!upcoming.length ? <p className="px-1 text-sm text-muted">{t('No fasts in the next 30 days among the kinds you follow (Settings).')}</p> : (
+        {!items.length ? <p className="px-1 text-sm text-muted">{t('No fasts in the next 30 days among the kinds you follow (Settings).')}</p> : (
           <ul className="space-y-2">
-            {upcoming.map((o) => {
+            {items.map((it) => {
+              if ('p' in it) {
+                const { e, day } = it.p;
+                return (
+                  <li key={e.id + day} className="flex items-center gap-3 rounded-2xl border border-line/70 bg-panel p-3 shadow-sm">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-500/12 text-xl" aria-hidden>🙏</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{e.title || t('Fast')}</span>
+                      <span className="text-sm text-muted">{shortDay(day)} · {inWords(daysUntil(day, now))}</span>
+                    </span>
+                    {chip(logFor(e, day, fasts), () => onOpen(occurrenceLog(e, day, fasts)))}
+                  </li>
+                );
+              }
+              const o = it.o;
               const log = byRef.get(o.id);
+              const plan = planDays.find((p) => p.ref === o.id);
               return (
                 <li key={o.id} className="flex items-center gap-3 rounded-2xl border border-line/70 bg-panel p-3 shadow-sm">
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-500/12 text-xl" aria-hidden>{o.emoji}</span>
@@ -74,7 +104,7 @@ export function FastTracker({ onOpen }: { onOpen: (f: FastLog) => void }) {
                     <span className="block truncate font-semibold">{obsName(o)}</span>
                     <span className="text-sm text-muted">{shortDay(o.day)} · {inWords(daysUntil(o.day, now))}</span>
                   </span>
-                  {log ? <button onClick={() => onOpen(log)} className={cn('rounded-full px-3 py-1 text-sm font-medium', STATUS[log.status].tone)}>{t(STATUS[log.status].label)}</button>
+                  {log ? chip(log, () => onOpen(log)) : plan ? chip(undefined, () => onOpen(occurrenceLog(plan.e, o.day, fasts, obsName(o))))
                     : <Button size="sm" variant="outline" onClick={() => save(newFast(o.day, obsName(o), o.id))}>{t('Plan it')}</Button>}
                 </li>
               );
@@ -82,6 +112,26 @@ export function FastTracker({ onOpen }: { onOpen: (f: FastLog) => void }) {
           </ul>
         )}
       </section>
+
+      {plans.length > 0 && (
+        <section>
+          <h3 className="mb-2 px-1 font-semibold">{t('Repeating fasts')}</h3>
+          <ul className="space-y-2">
+            {plans.map(({ e, next }) => (
+              <li key={e.id}>
+                <button onClick={() => onOpen(occurrenceLog(e, next!, fasts))} className="flex w-full items-center gap-3 rounded-2xl border border-line/70 bg-panel p-3 text-left shadow-sm hover:bg-hover">
+                  <Repeat className="size-5 shrink-0 text-amber-600" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{e.title || t('Fast')}</span>
+                    <span className="block truncate text-sm text-muted">{describeRepeat(e.repeat, e.start)}</span>
+                  </span>
+                  <span className="shrink-0 text-sm text-muted">{t('Next: {day}', { day: shortDay(next!) })}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <div className="mb-2 flex items-center px-1">

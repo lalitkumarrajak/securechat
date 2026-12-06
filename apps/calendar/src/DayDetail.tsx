@@ -5,7 +5,8 @@ import { Clock, MapPin, Moon, Plus, Repeat, Sunrise, Sunset } from 'lucide-react
 import { cn } from '@sanga/ui/utils';
 import { locale, t } from '@sanga/i18n';
 import { monthLabel, nakshatraLabel, panchang, type Observance } from './panchang';
-import { COLORS, describeRepeat, KINDS, occurrenceTimes, useCal, type CalEvent, type FastLog } from './model';
+import { COLORS, describeRepeat, KINDS, occurrenceTimes, today, useCal, type CalEvent, type FastLog } from './model';
+import { isPlan, logFor, occurrenceLog, planRef } from './fastPlans';
 import { clock, longDay, useEvents, useObservances } from './util';
 import { STATUS } from './fasts';
 import { Fact } from './Fact';
@@ -21,8 +22,13 @@ export function DayDetail({ day, onEdit, onAdd, onLogFast, onEditFast, onBill }:
   const allFasts = useCal((s) => s.fasts);
   const p = useMemo(() => panchang(day, place), [day, place]);
   const obs = useObservances(day, day).get(day) || [];
-  const events = useEvents(day, day).get(day) || [];
+  const dayEvents = useEvents(day, day).get(day) || [];
+  const events = dayEvents.filter(({ e }) => !isPlan(e));
   const fasts = Object.values(allFasts).filter((f) => f.day === day && !f.deleted);
+  // Repeating fasts falling on this day. One that's also on the calendar's own list (an Ekadashi)
+  // shows on that card instead.
+  const plans = dayEvents.filter(({ e, startDay }) => isPlan(e) && startDay === day).map(({ e }) => ({ e, ref: planRef(e, day), log: logFor(e, day, allFasts) }));
+  const ownPlans = plans.filter((p) => !obs.some((o) => o.id === p.ref));
   // Credit card bills due this day (kept in Accounts).
   const billsMap = useLedger((s) => s.bills), accountsMap = useLedger((s) => s.accounts);
   const dues = useMemo(() => { const cards = new Map(creditCards().map((c) => [c.id, c])); return live(Object.values(billsMap)).filter((b) => b.due === day && !b.none && cards.has(b.card)).map((b) => ({ b, c: cards.get(b.card)! })); }, [billsMap, accountsMap, day]);
@@ -46,7 +52,18 @@ export function DayDetail({ day, onEdit, onAdd, onLogFast, onEditFast, onBill }:
             <span className="block text-sm text-muted">{b.paid ? t('Paid') : money(b.amount, c.currency)}</span></span>
         </button>
       ))}
-      {obs.map((o) => <ObservanceCard key={o.id} o={o} logged={fasts.find((f) => f.ref === o.id)} onLog={() => onLogFast(o)} onEditFast={onEditFast} />)}
+      {obs.map((o) => <ObservanceCard key={o.id} o={o} logged={fasts.find((f) => f.ref === o.id)} planned={plans.some((p) => p.ref === o.id)} onLog={() => onLogFast(o)} onEditFast={onEditFast} />)}
+
+      {ownPlans.map(({ e, log }) => (
+        <button key={e.id} onClick={() => onEditFast(occurrenceLog(e, day, allFasts))} className="flex w-full items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/8 p-3 text-left">
+          <span className="text-2xl" aria-hidden>🙏</span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{log?.name || e.title || t('Fast')}</span>
+            <span className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
+              <span>{log ? t(STATUS[log.status].label) : day >= today() ? t(STATUS.planned.label) : t('Not logged')}{log?.notes ? ` · ${log.notes}` : ''}</span>
+              <span className="flex items-center gap-1"><Repeat className="size-3.5" />{describeRepeat(e.repeat, e.start)}</span>
+            </span></span>
+        </button>
+      ))}
 
       {events.length > 0 && (
         <ul className="space-y-2" aria-label={t('Your events')}>
@@ -72,14 +89,14 @@ export function DayDetail({ day, onEdit, onAdd, onLogFast, onEditFast, onBill }:
         </ul>
       )}
 
-      {fasts.filter((f) => !f.ref || !obs.some((o) => o.id === f.ref)).map((f) => (
+      {fasts.filter((f) => !f.ref || !(obs.some((o) => o.id === f.ref) || ownPlans.some((p) => p.ref === f.ref))).map((f) => (
         <button key={f.id} onClick={() => onEditFast(f)} className="flex w-full items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/8 p-3 text-left">
           <span className="text-2xl" aria-hidden>🙏</span>
           <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{f.name || t('Fast')}</span><span className="text-sm text-muted">{t(STATUS[f.status].label)}{f.notes ? ` · ${f.notes}` : ''}</span></span>
         </button>
       ))}
 
-      {!obs.length && !events.length && !fasts.length && (
+      {!obs.length && !events.length && !fasts.length && !plans.length && (
         <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">{t('Nothing on this day. Tap Add to plan something.')}</p>
       )}
 

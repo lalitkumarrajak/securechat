@@ -9,6 +9,7 @@ import { locale, t, tn } from '@sanga/i18n';
 import { addDays, obsName, observances } from './panchang';
 import { cardReminders, creditCards, useLedger } from '@sanga/ledger';
 import { eventsByDay, KINDS, occurrenceTimes, today, useCal, type CalEvent } from './model';
+import { isPlan, logFor } from './fastPlans';
 
 const HORIZON_DAYS = 45;
 const MAX = 450;
@@ -40,7 +41,16 @@ export function upcoming(now = Date.now()): Upcoming[] {
   const byDay = eventsByDay(Object.values(events), from, to, s.place);
   for (const [day, list] of byDay) {
     for (const { e, startDay } of list) {
-      if (startDay !== day || !e.reminders.length) continue;
+      if (startDay !== day) continue;
+      // A repeating fast reminds like one you planned for a day: the evening before, unless that
+      // day is already logged, or it's a fast on the calendar's own list that reminds you anyway.
+      if (isPlan(e)) {
+        const log = logFor(e, day, fasts);
+        const listed = e.repeat?.group && s.remindFasts && s.show.includes(e.repeat.group);
+        if ((!log || log.status === 'planned') && !listed) {
+          push({ key: `l|${e.id}|${day}`, at: atTime(addDays(day, -1), s.fastTime), title: `🙏 ${t('Tomorrow: {name}', { name: log?.name || e.title || t('your fast') })}`, body: t('A fast you planned.') });
+        }
+      }
       const { start } = occurrenceTimes(e, day);
       const title = `${KINDS[e.kind].emoji} ${e.title || t(KINDS[e.kind].label)}`;
       for (const off of e.reminders) {

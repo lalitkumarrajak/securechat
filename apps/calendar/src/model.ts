@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import * as C from '@sanga/crypto';
 import { sdk } from '@sanga/sdk';
 import { lang, locale, t, tk } from '@sanga/i18n';
-import { addDays, dayKey, dayStart, lunarMonth, pakshaOf, tithiAt, tithiName, type Group } from './panchang';
+import { addDays, dayKey, dayStart, GROUPS, lunarMonth, observances, pakshaOf, tithiAt, tithiName, type Group } from './panchang';
 import type { Place } from './astro';
 import { adopt, startLedger, type CardBill } from '@sanga/ledger';
 
@@ -20,12 +20,18 @@ type CreditCard = LegacyCard;
 
 export type Kind = 'event' | 'birthday' | 'holiday' | 'fast' | 'reminder';
 export type Freq = 'daily' | 'weekly' | 'monthly' | 'yearly' | 'tithi';
+/** Monthly fasts that can repeat as a kind ("every Ekadashi"), each with a tithi it falls on. */
+export const REPEAT_GROUPS = { ekadashi: 11, pradosh: 13, sankashti: 19, vinayaka: 4, purnima: 15, amavasya: 30, shivratri: 29, durgashtami: 8 } as const;
+export type RepeatGroup = keyof typeof REPEAT_GROUPS;
+export const isRepeatGroup = (g: unknown): g is RepeatGroup => typeof g === 'string' && Object.hasOwn(REPEAT_GROUPS, g);
 export interface Repeat {
   freq: Freq;
   interval: number;           // every N days/weeks/months/years
   days?: number[];            // weekly: weekdays, 0 Sunday … 6 Saturday
   byWeekday?: boolean;        // monthly: "the 2nd Monday" rather than "the 14th"
   tithi?: number;             // tithi: 1–30, every lunar month
+  group?: RepeatGroup;        // tithi: rather, every day this kind of fast is kept ("every Ekadashi"); `tithi` stays as
+                              // the nearest plain rule, for versions of the app that don't know groups
   until?: string;             // YYYY-MM-DD, last day it can happen
   count?: number;             // or after this many times
 }
@@ -192,6 +198,13 @@ export function occurrences(e: CalEvent, from: string, to: string, place?: Place
       if (key > last) break;
       if (take(key)) break;
     }
+  } else if (r.freq === 'tithi' && r.group && place) {
+    // The days that kind of fast is kept, as the festival list works them out (Pradosh at dusk,
+    // Sankashti at moonrise…), so they match the calendar's own Ekadashi and the rest.
+    const y0 = Number((r.count ? first : first > from ? first : from).slice(0, 4));
+    for (let y = y0; y <= Number(last.slice(0, 4)); y++) {
+      for (const o of observances(y, place)) if (o.group === r.group && take(o.day)) return out;
+    }
   } else if (r.freq === 'tithi' && r.tithi && place) {
     // Every lunar month, the day this tithi holds at sunrise (or begins). Months are found from new moons.
     let tm = Math.max(dayStart(first), dayStart(from) - 40 * 86400e3);
@@ -264,7 +277,7 @@ export function describeRepeat(r: Repeat | null, start: string) {
       s = one ? t('Every year on {date}', { date }) : t('Every {n} years on {date}', { n, date });
       break;
     }
-    case 'tithi': s = r.tithi ? t('Every lunar month on {paksha} {tithi}', { paksha: t(pakshaOf(r.tithi)), tithi: t(tithiName(r.tithi)) }) : t('Every lunar month on this tithi'); break;
+    case 'tithi': s = r.group ? t('Every {name}', { name: t(GROUPS.find((g) => g.id === r.group)?.label ?? r.group) }) : r.tithi ? t('Every lunar month on {paksha} {tithi}', { paksha: t(pakshaOf(r.tithi)), tithi: t(tithiName(r.tithi)) }) : t('Every lunar month on this tithi'); break;
   }
   if (r.until) s = t('{repeat}, until {date}', { repeat: s, date: new Date(dayStart(r.until)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) });
   else if (r.count) s = t('{repeat}, {n} times', { repeat: s, n: r.count });
@@ -408,7 +421,7 @@ async function receive(k: CryptoKey, me: string, row: { id: string; body: string
 
 // From your own devices, but check the shape anyway so a bad one can't break the calendar.
 const DATE = /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/;
-function valid(o: any, id: string): Item | null {
+export function valid(o: any, id: string): Item | null {
   if (!o || typeof o !== 'object') return null;
   const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
   const num = (v: unknown) => (Number.isSafeInteger(v) ? (v as number) : 0);
@@ -438,7 +451,7 @@ function valid(o: any, id: string): Item | null {
     const repeat: Repeat | null = r && ['daily', 'weekly', 'monthly', 'yearly', 'tithi'].includes(r.freq) ? {
       freq: r.freq, interval: Math.min(99, Math.max(1, num(r.interval) || 1)),
       ...(Array.isArray(r.days) && { days: r.days.filter((d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) < 7) }),
-      ...(r.byWeekday && { byWeekday: true }), ...(Number.isInteger(r.tithi) && r.tithi >= 1 && r.tithi <= 30 && { tithi: r.tithi }),
+      ...(r.byWeekday && { byWeekday: true }), ...(Number.isInteger(r.tithi) && r.tithi >= 1 && r.tithi <= 30 && { tithi: r.tithi }), ...(isRepeatGroup(r.group) && { group: r.group }),
       ...(typeof r.until === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.until) && { until: r.until }), ...(num(r.count) > 0 && { count: Math.min(999, num(r.count)) }),
     } : null;
     return { id, type: 'event', kind: o.kind in KINDS ? o.kind : 'event', title: str(o.title, 200), notes: str(o.notes, 4000), location: str(o.location, 200),

@@ -245,5 +245,16 @@
   "today": "आज",
   "tomorrow": "कल",
   "in {n} days": "{n} दिन में",
-  "Ek": "एका"
+  "Ek": "एका",
+  "Not logged": "दर्ज नहीं किया",
+  "Skip just this day?": "सिर्फ़ यह दिन छोड़ें?",
+  "Only {date} is skipped. The other days stay.": "सिर्फ़ {date} छूटेगा। बाकी दिन बने रहेंगे।",
+  "Skip this day": "यह दिन छोड़ें",
+  "Stop this fast from {date} on?": "{date} से यह व्रत बंद करें?",
+  "Days you already logged stay in your log.": "जो दिन आप दर्ज कर चुके हैं, वे आपके रिकॉर्ड में बने रहेंगे।",
+  "Stop repeating": "दोहराना बंद करें",
+  "Stop repeating after this day": "इस दिन के बाद दोहराना बंद करें",
+  "Repeating fasts": "दोहराए जाने वाले व्रत",
+  "Next: {day}": "अगला: {day}",
+  "Every {name}": "हर {name}"
 }

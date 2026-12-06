@@ -10,7 +10,8 @@ import { IconButton } from '@sanga/ui/button';
 import { cn } from '@sanga/ui/utils';
 import { sdk, type AppProps } from '@sanga/sdk';
 import { obsName, type Observance } from './panchang';
-import { newEvent, newFast, onChange, startCalendar, today, useCal, type CalEvent, type FastLog } from './model';
+import { newEvent, newFast, occurrences, onChange, startCalendar, today, useCal, type CalEvent, type FastLog } from './model';
+import { isPlan, occurrenceLog, planRef } from './fastPlans';
 import { scheduleReminders } from './reminders';
 import { TodayCard } from './TodayCard';
 import { MonthGrid } from './MonthGrid';
@@ -50,7 +51,15 @@ function CalendarAppInner({ onClose, params, tab }: AppProps) {
   const select = (d: string) => { setSelected(d); setYm(d.slice(0, 7)); };
   const openDay = (d: string) => { select(d); setView('month'); };
   const add = (day = selected) => setEditing({ e: newEvent(day), day });
-  const logFast = (o: Observance) => setFast(useCal.getState().fasts[Object.keys(useCal.getState().fasts).find((k) => useCal.getState().fasts[k].ref === o.id) || ''] || newFast(o.day, obsName(o), o.id));
+  const logFast = (o: Observance) => {
+    const { fasts, events, settings } = useCal.getState();
+    const log = Object.values(fasts).find((f) => f.ref === o.id && !f.deleted);
+    // A repeating fast of yours falls on it ("every Ekadashi"): that day of it.
+    const plan = Object.values(events).find((e) => isPlan(e) && planRef(e, o.day) === o.id && occurrences(e, o.day, o.day, settings.place).includes(o.day));
+    setFast(log || (plan ? occurrenceLog(plan, o.day, fasts, obsName(o)) : newFast(o.day, obsName(o), o.id)));
+  };
+  // A repeating fast opens as that day's fast (to log it, or change or stop the repeat); other events in the editor.
+  const edit = (e: CalEvent, day: string) => (isPlan(e) ? setFast(occurrenceLog(e, day, useCal.getState().fasts)) : setEditing({ e, day }));
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-bg">
@@ -75,10 +84,10 @@ function CalendarAppInner({ onClose, params, tab }: AppProps) {
           {view === 'month' && (
             <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
               <MonthGrid ym={ym} setYm={setYm} selected={selected} onSelect={select} />
-              <DayDetail onBill={openCards} day={selected} onAdd={() => add()} onEdit={(e, day) => setEditing({ e, day })} onLogFast={logFast} onEditFast={setFast} />
+              <DayDetail onBill={openCards} day={selected} onAdd={() => add()} onEdit={edit} onLogFast={logFast} onEditFast={setFast} />
             </div>
           )}
-          {view === 'agenda' && <div className="mt-4"><Agenda onDay={openDay} onEdit={(e, day) => setEditing({ e, day })} /></div>}
+          {view === 'agenda' && <div className="mt-4"><Agenda onDay={openDay} onEdit={edit} /></div>}
           {view === 'fasts' && <div className="mt-4"><FastTracker onOpen={setFast} /></div>}
         </div>
       </div>

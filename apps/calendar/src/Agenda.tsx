@@ -33,7 +33,7 @@ export function Agenda({ onDay, onEdit }: { onDay: (d: string) => void; onEdit: 
                   </button>
                 </li>
               ))}
-              {(events.get(d) || []).map(({ e, startDay }) => {
+              {(events.get(d) || []).filter(({ e }) => !e.repeat?.group || e.kind !== 'fast' || !(obs.get(d) || []).some((o) => o.group === e.repeat?.group)).map(({ e, startDay }) => {
                 const c = COLORS[e.color] || COLORS.teal;
                 return (
                   <li key={e.id + startDay}>
