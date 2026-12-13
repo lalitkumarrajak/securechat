@@ -1,13 +1,14 @@
 import { t } from '@sanga/i18n';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, FileText, Paperclip, X } from 'lucide-react';
 import { Button } from '@sanga/ui/button';
 import { Spinner } from '@sanga/ui/button';
 import { ACCEPT } from './bills';
 import { uploadBill } from './store';
 
-/** Attach a bill: a photo (taken now or from the gallery) or a PDF. It uploads, sealed, as soon as it's picked. */
-export function BillField({ gid, value, onChange, onUploaded }: { gid: string; value: string | undefined; onChange: (id: string | undefined) => void; onUploaded: (id: string) => void }) {
+/** Attach a bill: a photo (taken now or from the gallery) or a PDF. It uploads, sealed, as soon as it's
+ *  picked. `initial`: one to attach straight away (a receipt shared to Sanga). */
+export function BillField({ gid, value, initial, onChange, onUploaded }: { gid: string; value: string | undefined; initial?: File; onChange: (id: string | undefined) => void; onUploaded: (id: string) => void }) {
   const pick = useRef<HTMLInputElement>(null);
   const cam = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -20,6 +21,9 @@ export function BillField({ gid, value, onChange, onUploaded }: { gid: string; v
     catch (e) { setError(e instanceof Error ? e.message : t('Couldn’t attach that')); }
     finally { setBusy(false); }
   };
+
+  const started = useRef(false);
+  useEffect(() => { if (initial && !value && !started.current) { started.current = true; void take(initial); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div>

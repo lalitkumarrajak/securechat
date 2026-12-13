@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { handleInvite } from '../lib/invite';
 import { chatSynced } from '../lib/engine';
 import { DiaryPage } from './notes/DiaryPage';
@@ -9,12 +9,12 @@ import { PasswordsPage } from './passwords/PasswordsPage';
 import { DrivePage } from './drive/DrivePage';
 import { StoragePage } from './admin/StoragePage';
 import { ProfilePage } from './profile/ProfilePage';
-import { getApp, setApp, useApp } from '../state/app';
-import { go } from '../lib/nav';
+import { useApp } from '../state/app';
 import { MorePage } from './nav/MorePage';
 import { GamesSkeleton } from './games/GamesSkeleton';
 import { Overlays } from './shell/Overlays';
 import { Shell } from './shell/Shell';
+import { ShareSheet } from './share/ShareSheet';
 
 const GamesHub = lazy(() => import('./games/GamesHub').then((m) => ({ default: m.GamesHub })));
 
@@ -22,7 +22,7 @@ const GamesHub = lazy(() => import('./games/GamesHub').then((m) => ({ default: m
 export function Main() {
   const section = useApp((s) => s.section);
   useEffect(() => { handleInvite(); }, []); // opened from someone's invite link
-  useEffect(() => { takeShare(); }, []); // opened by Share → Sanga
+  const [sharing, setSharing] = useState(takeShare); // opened by Share → Sanga
   usePrefetch();
   useKeyboardHeight();
   return (
@@ -39,18 +39,17 @@ export function Main() {
       {section === 'more' && <MorePage />}
       {section === 'games' && <Suspense fallback={<GamesSkeleton />}><GamesHub /></Suspense>}
       <Overlays />
+      {sharing && <ShareSheet onDone={() => setSharing(false)} />}
     </>
   );
 }
 
-// Share → Sanga with a statement PDF or a bank SMS: the service worker kept it and opened /?share=1.
-// Accounts reads it (and lets it go); the address goes back to plain.
+// Share → Sanga with a receipt, a photo, a PDF or a message: the service worker kept it and opened
+// /?share=1. The share sheet asks where it goes; the address goes back to plain.
 function takeShare() {
-  if (new URLSearchParams(location.search).get('share') !== '1') return;
-  history.replaceState(null, '', location.pathname);
-  setApp({ appParams: { ...getApp().appParams, accounts: { import: 'share' } } });
-  setApp({ section: 'chat' });
-  go('accounts');
+  if (new URLSearchParams(location.search).get('share') !== '1') return false;
+  history.replaceState(null, '', location.pathname + location.hash);
+  return true;
 }
 
 // Nothing is downloaded ahead of use: Settings, Friends, Stories, Games and the other apps load when

@@ -6,7 +6,7 @@
 import { t, useI18n } from '@sanga/i18n';
 import { UI_DICTS } from '@sanga/ui/locale';
 import { SPLIT_DICTS } from './locale';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BarChart3, Plus, WifiOff } from 'lucide-react';
 import { sdk, type AppProps } from '@sanga/sdk';
 import { Button, IconButton } from '@sanga/ui/button';
@@ -19,10 +19,11 @@ import { GroupView } from './GroupView';
 import { InsightsTab } from './InsightsTab';
 import { NewGroupDialog } from './NewGroupDialog';
 import { DraftDialog } from './DraftDialog';
-import { expenseFromDraft, parseDraft, type Draft } from './draft';
-import { kindOf, type Expense } from './model';
+import { draftFromShare, expenseFromDraft, parseDraft, type Draft } from './draft';
+import { takeShared } from '@sanga/ledger/share';
+import { kindOf, today, type Expense } from './model';
 
-type Pane = { kind: 'none' } | { kind: 'group'; gid: string; start?: Expense } | { kind: 'insights' };
+type Pane = { kind: 'none' } | { kind: 'group'; gid: string; start?: Expense; bill?: File } | { kind: 'insights' };
 
 function SplitAppInner({ onClose, tab, params }: AppProps) {
   const [pane, setPane] = useState<Pane>({ kind: 'none' });
@@ -31,7 +32,26 @@ function SplitAppInner({ onClose, tab, params }: AppProps) {
   const [draft, setDraft] = useState<Draft | null>(() => parseDraft(params.draft)); // a bill sent from the Calendar
   const online = sdk().useOnline();
   const error = useSplit((s) => s.error);
-  useEffect(() => { startSplit(); void startLedger(); }, []);
+  // A receipt shared to Sanga: the group list shows straight away, while the receipt is read.
+  const reading = useRef<Promise<Draft> | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    startSplit(); void startLedger();
+    if (params.import !== 'share') return;
+    void takeShared().then((x) => {
+      if (!x || (!x.file && !x.text)) return;
+      setDraft({ desc: '', amount: 0, cur: '', date: today(), cat: 'other', file: x.file, receipt: true });
+      reading.current = draftFromShare(x.file, x.text);
+      void reading.current.then((d) => setDraft((old) => (old?.receipt ? d : old)));
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Open the expense in a group, once the receipt has been read. */
+  const startIn = async (gid: string) => {
+    let d = draft;
+    if (d?.receipt && reading.current) { setBusy(true); d = await reading.current; setBusy(false); }
+    if (d) setPane({ kind: 'group', gid, start: expenseFromDraft(d, me), bill: d.file });
+    setDraft(null);
+  };
   // Your accounts follow the groups: an expense you paid that was changed or deleted (by anyone) updates
   // what it took from your account.
   const allGroups = useSplit((s) => s.groups), ledgerLoaded = useMoney((s) => s.loaded);
@@ -68,7 +88,7 @@ function SplitAppInner({ onClose, tab, params }: AppProps) {
       </aside>
 
       <main className={cn('min-h-0 min-w-0 flex-1 flex-col', open ? 'flex' : 'hidden')}>
-        {pane.kind === 'group' && <GroupView key={pane.gid} gid={pane.gid} start={pane.start} onBack={back} onGone={back} />}
+        {pane.kind === 'group' && <GroupView key={pane.gid} gid={pane.gid} start={pane.start} startBill={pane.bill} onBack={back} onGone={back} />}
         {pane.kind === 'insights' && (
           <>
             <header className="flex h-16 shrink-0 items-center gap-1 px-2">
@@ -81,10 +101,9 @@ function SplitAppInner({ onClose, tab, params }: AppProps) {
         )}
       </main>
 
-      <DraftDialog draft={creating ? null : draft} onClose={() => setDraft(null)} onNew={() => setCreating(true)}
-        onPick={(gid) => { if (draft) setPane({ kind: 'group', gid, start: expenseFromDraft(draft, me) }); setDraft(null); }} />
-      <NewGroupDialog key={`${draft?.cur}:${draft?.cat}`} open={creating} currency={draft?.cur} kind={draft?.cat === 'cards' ? 'cards' : 'spending'} onClose={() => setCreating(false)}
-        onCreated={(gid) => { setCreating(false); setPane({ kind: 'group', gid, ...(draft && { start: expenseFromDraft(draft, me) }) }); setDraft(null); }} />
+      <DraftDialog draft={creating ? null : draft} busy={busy} onClose={() => setDraft(null)} onNew={() => setCreating(true)} onPick={(gid) => void startIn(gid)} />
+      <NewGroupDialog key={`${draft?.cur}:${draft?.cat}`} open={creating} currency={draft?.cur || undefined} kind={draft?.cat === 'cards' ? 'cards' : 'spending'} onClose={() => setCreating(false)}
+        onCreated={(gid) => { setCreating(false); if (draft) void startIn(gid); else setPane({ kind: 'group', gid }); }} />
     </div>
   );
 }

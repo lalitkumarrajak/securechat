@@ -12,9 +12,12 @@
   },
   "dependencies": {
     "@sanga/crypto": "*",
+    "@sanga/i18n": "*",
+    "@sanga/ledger": "*",
     "@sanga/sdk": "*",
     "@sanga/ui": "*",
-    "@sanga/i18n": "*",
-    "@sanga/ledger": "*"
+    "@tesseract.js-data/eng": "^1.0.0",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
   }
 }

@@ -1,4 +1,14 @@
 {
   "Accounts": "खाती",
-  "Banks, cards, cash and bills": "बँक, कार्ड, रोख आणि बिले"
+  "Banks, cards, cash and bills": "बँक, कार्ड, रोख आणि बिले",
+  "Share to Sanga": "संगामध्ये शेअर करा",
+  "Add to Split": "स्प्लिटमध्ये जोडा",
+  "An expense with the amount, who you paid and the date filled in, and the receipt attached": "रक्कम, ज्याला पैसे दिले ते आणि तारीख भरलेला खर्च, सोबत पावती जोडलेली",
+  "Import into Accounts": "अकाउंटमध्ये इंपोर्ट करा",
+  "A card statement or a bank SMS": "कार्ड स्टेटमेंट किंवा बँकेचा SMS",
+  "Send in a chat": "चॅटमध्ये पाठवा",
+  "Sent to {n} chats": {
+    "one": "{n} चॅटमध्ये पाठवले",
+    "other": "{n} चॅटमध्ये पाठवले"
+  }
 }

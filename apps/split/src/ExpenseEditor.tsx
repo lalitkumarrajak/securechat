@@ -11,11 +11,12 @@ import { CategoryPicker } from './CategoryPicker';
 import { SplitEditor, type SplitDraft } from './SplitEditor';
 import { applyPaidFrom, PaidFromField, refOf, usePaidFrom } from './PaidFrom';
 
-/** Add or change an expense. `expense` null: closed; an object without a saved record is new. */
-export function ExpenseEditor({ g, expense, onClose }: { g: GroupData; expense: Expense | null; onClose: () => void }) {
+/** Add or change an expense. `expense` null: closed; an object without a saved record is new.
+ *  `bill`: a receipt to attach as it opens (one shared to Sanga). */
+export function ExpenseEditor({ g, expense, bill, onClose }: { g: GroupData; expense: Expense | null; bill?: File; onClose: () => void }) {
   return (
     <Dialog open={!!expense} onOpenChange={(o) => { if (!o) onClose(); }} title={expense && g.expenses[expense.id] ? t('Edit expense') : t('Add expense')} className="md:max-w-lg">
-      {expense && <Form key={expense.id} g={g} expense={expense} onClose={onClose} />}
+      {expense && <Form key={expense.id} g={g} expense={expense} file={bill} onClose={onClose} />}
     </Dialog>
   );
 }
@@ -27,7 +28,7 @@ function seed(mode: Mode, who: string[], amount: number | null, currency: string
   return {};
 }
 
-function Form({ g, expense, onClose }: { g: GroupData; expense: Expense; onClose: () => void }) {
+function Form({ g, expense, file, onClose }: { g: GroupData; expense: Expense; file?: File; onClose: () => void }) {
   const me = useMe();
   const name = useNames();
   const { meta, people, cats } = useLedger(g);
@@ -132,7 +133,7 @@ function Form({ g, expense, onClose }: { g: GroupData; expense: Expense; onClose
         <SplitEditor people={choices} name={name} draft={draft} onChange={change} owed={owed} currency={currency} error={tried || draft.mode !== 'equal' ? splitError : ''} />
       </div>
       <div><Label htmlFor="notes" hint={t('optional')}>{t('Notes')}</Label><Textarea id="notes" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-      <div><Label hint={t('optional')}>{t('Bill')}</Label><BillField gid={g.gid} value={bill} onChange={setBill} onUploaded={(id) => setUploaded((u) => [...u, id])} /></div>
+      <div><Label hint={t('optional')}>{t('Bill')}</Label><BillField gid={g.gid} value={bill} initial={file} onChange={setBill} onUploaded={(id) => setUploaded((u) => [...u, id])} /></div>
       {tried && problem && !splitError && <p className="text-sm text-danger" role="alert">{problem}</p>}
       <div className="flex gap-2 pt-1">
         <Button variant="secondary" className="flex-1" onClick={cancel}>{t('Cancel')}</Button>

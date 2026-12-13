@@ -28,7 +28,7 @@ function TabLabel({ icon: Icon, badge = 0, confirm, children }: { icon: typeof B
 }
 
 /** One group: expenses, balances, insights and people, with a button to add an expense. */
-export function GroupView({ gid, start, onBack, onGone }: { gid: string; start?: Expense | null; onBack?: () => void; onGone: () => void }) {
+export function GroupView({ gid, start, startBill, onBack, onGone }: { gid: string; start?: Expense | null; startBill?: File; onBack?: () => void; onGone: () => void }) {
   const me = useMe();
   const g = useGroup(gid);
   const { meta, expenses, settles } = useLedger(g);
@@ -89,7 +89,7 @@ export function GroupView({ gid, start, onBack, onGone }: { gid: string; start?:
         <Plus className="size-5" />{t('Add expense')}
       </button>
 
-      <ExpenseEditor g={g} expense={editing} onClose={() => setEditing(null)} />
+      <ExpenseEditor g={g} expense={editing} bill={start && editing?.id === start.id ? startBill : undefined} onClose={() => setEditing(null)} />
       <ExpenseDetail g={g} expense={viewing} onClose={() => { setViewing(null); setFromActivity(false); }} onEdit={setEditing} readOnly={fromActivity} />
       <GroupSettings g={g} open={settings} onClose={() => setSettings(false)} onLeft={onGone} />
       <AddPeopleDialog g={g} open={adding} onClose={() => setAdding(false)} />

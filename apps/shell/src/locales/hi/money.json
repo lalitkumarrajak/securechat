@@ -1,4 +1,14 @@
 {
   "Accounts": "अकाउंट",
-  "Banks, cards, cash and bills": "बैंक, कार्ड, कैश और बिल"
+  "Banks, cards, cash and bills": "बैंक, कार्ड, कैश और बिल",
+  "Share to Sanga": "संगा में शेयर करें",
+  "Add to Split": "स्प्लिट में जोड़ें",
+  "An expense with the amount, who you paid and the date filled in, and the receipt attached": "एक ख़र्चा, जिसमें रकम, जिसे पैसे दिए और तारीख़ भरी हो, और रसीद साथ में लगी हो",
+  "Import into Accounts": "अकाउंट में इंपोर्ट करें",
+  "A card statement or a bank SMS": "कार्ड स्टेटमेंट या बैंक का SMS",
+  "Send in a chat": "चैट में भेजें",
+  "Sent to {n} chats": {
+    "one": "{n} चैट में भेजा गया",
+    "other": "{n} चैट में भेजा गया"
+  }
 }

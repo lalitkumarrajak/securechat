@@ -38,7 +38,10 @@
   "Add this bill to Split": "यह बिल स्प्लिट में जोड़ें",
   "Pick where to record it. It starts as your own expense, so it counts in {link}; you can still change who shares it.": "चुनें कि इसे कहाँ दर्ज करना है। यह पहले आपका अपना ख़र्चा होगा, इसलिए {link} में गिना जाएगा; किसके साथ बाँटना है, यह आप बाद में भी बदल सकते हैं।",
   "You have no {cur} group yet. A group of just yourself works well for personal spending.": "आपका अभी कोई {cur} ग्रुप नहीं है। निजी ख़र्च के लिए सिर्फ़ आपका एक ग्रुप अच्छा रहता है।",
-  "{n} people": { "one": "{n} व्यक्ति", "other": "{n} लोग" },
+  "{n} people": {
+    "one": "{n} व्यक्ति",
+    "other": "{n} लोग"
+  },
   "Delete this expense?": "यह ख़र्चा हटाएँ?",
   "It disappears for everyone in the group and balances are recalculated.": "यह ग्रुप में सबके लिए हट जाएगा और हिसाब फिर से लगेगा।",
   "Delete": "हटाएँ",
@@ -103,5 +106,8 @@
   "That photo is too big to attach.": "यह फ़ोटो जोड़ने के लिए बहुत बड़ी है।",
   "That PDF is too big. Attach a photo or a smaller PDF.": "यह PDF बहुत बड़ी है। फ़ोटो या छोटी PDF जोड़ें।",
   "Attach a photo or a PDF.": "फ़ोटो या PDF जोड़ें।",
-  "That bill can’t be read": "यह बिल पढ़ा नहीं जा सकता"
+  "That bill can’t be read": "यह बिल पढ़ा नहीं जा सकता",
+  "Add this receipt to Split": "यह रसीद स्प्लिट में जोड़ें",
+  "Pick the group it was for.": "चुनें कि यह किस ग्रुप का था।",
+  "You have no group yet. A group of just yourself works well for personal spending.": "आपका अभी कोई ग्रुप नहीं है। अपने निजी ख़र्चों के लिए सिर्फ़ आपका एक ग्रुप अच्छा रहता है।"
 }

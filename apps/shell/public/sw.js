@@ -114,8 +114,9 @@ self.addEventListener('fetch', (e) => {
   }));
 });
 
-// Share → Sanga (manifest share_target): a statement PDF or a bank SMS from another app. Kept for the
-// moment it takes Sanga to open, in a cache of its own; Accounts reads it once and deletes it.
+// Share → Sanga (manifest share_target): a payment receipt, a statement PDF or a bank SMS from another app. Kept for the
+// moment it takes Sanga to open, in a cache of its own; the share sheet (ShareSheet.tsx) sends it on, and
+// Split or Accounts reads it once and deletes it.
 const SHARE_CACHE = 'sanga-share';
 async function receiveShare(req) {
   try {
