@@ -73,6 +73,7 @@ Caddy gets a free HTTPS certificate automatically.
 | `DATA_DIR` | `./data` | Where the SQLite database lives when neither of the above is set |
 | `ALLOW_SIGNUP` | open | Set to `0` to close sign-up |
 | `RETENTION_DAYS` | `30` | Encrypted messages are deleted from the server after this (they stay on devices) |
+| `ACTIVITY_DAYS` | `90` | How long the admin's Activity page keeps sign-ins, sign-outs and app opens |
 | `GAME_LOBBY_MS` | `600000` | How long a game waits for players before it's called off |
 | `GEOIP_URL` | `https://ipwho.is/{ip}` | Looks up the approximate location of sign-ins for Active sessions; set empty to turn off |
 | `KLIPY_API_KEY` | – | Turns on GIF and sticker search ([KLIPY](https://docs.klipy.com)) |

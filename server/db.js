@@ -243,6 +243,18 @@ const SCHEMA = (pg) => `
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS activity (
+    id       ${pg ? 'BIGSERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT'},
+    username TEXT NOT NULL,
+    kind     TEXT NOT NULL,
+    at       BIGINT NOT NULL,
+    ip       TEXT NOT NULL DEFAULT '',
+    ua       TEXT NOT NULL DEFAULT '',
+    device   TEXT NOT NULL DEFAULT '',
+    session  TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX IF NOT EXISTS activity_user ON activity(username, at);
+  CREATE INDEX IF NOT EXISTS activity_at ON activity(at);
 `;
 
 // Columns added after a table was first created (CREATE TABLE IF NOT EXISTS won't add them), and
@@ -481,6 +493,15 @@ const SQL = {
   getCoins: 'SELECT balance FROM coins WHERE username = ?',
   setCoins: `INSERT INTO coins (username, balance, updated) VALUES (?, ?, ?)
              ON CONFLICT (username) DO UPDATE SET balance = excluded.balance, updated = excluded.updated`,
+  // The admin's Activity page (activity.js): sign-ins, sign-outs and app opens, newest first.
+  insertActivity: 'INSERT INTO activity (username, kind, at, ip, ua, device, session) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  activityFor: 'SELECT id, username, kind, at, ip, ua, device, session FROM activity WHERE username = ? AND at < ? ORDER BY at DESC, id DESC LIMIT ?',
+  activityAll: 'SELECT id, username, kind, at, ip, ua, device, session FROM activity WHERE at < ? ORDER BY at DESC, id DESC LIMIT ?',
+  activityLast: `SELECT username, MAX(at) AS last, MAX(CASE WHEN kind IN ('signin', 'signup') THEN at ELSE 0 END) AS signin
+                 FROM activity GROUP BY username`,
+  purgeActivity: 'DELETE FROM activity WHERE at < ?',
+  usersSeen: 'SELECT username, created, last_seen FROM users ORDER BY username LIMIT 10000',
+  sessionCounts: 'SELECT username, COUNT(*) AS n FROM sessions WHERE expires > ? GROUP BY username',
   getConfig: 'SELECT value FROM config WHERE key = ?',
   setConfig: 'INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
 };
@@ -605,6 +626,8 @@ async function openMongo(uri) {
     storyKeys.createIndex({ story: 1 }),
     storyViews.createIndex({ story: 1, ts: 1 }),
     storyComments.createIndex({ story: 1, ts: 1 }),
+    c('activity').createIndex({ username: 1, at: -1 }),
+    c('activity').createIndex({ at: -1 }),
   ]);
 
   // Shape documents like the SQL rows the server expects.
@@ -621,6 +644,7 @@ async function openMongo(uri) {
   const sumBytes = async (coll, match) => (await coll.aggregate([{ $match: match },
     { $group: { _id: null, bytes: { $sum: { $strLenBytes: '$body' } } } }]).next())?.bytes ?? 0;
   const pairId = (a, b) => a + '|' + b;
+  const activityRow = (d) => ({ id: String(d._id), username: d.username, kind: d.kind, at: d.at, ip: d.ip, ua: d.ua, device: d.device, session: d.session });
   const friendRow = (d) => d && { a: d.a, b: d.b, status: d.status, requester: d.requester, created: d.created };
 
   // Messages for `me` with after < seq < before, oldest (1) or newest (-1) first.
@@ -957,6 +981,22 @@ async function openMongo(uri) {
       await c('coins').replaceOne({ _id: u }, { balance, updated }, { upsert: true });
       return changes(1);
     },
+    insertActivity: async (username, kind, at, ip, ua, device, session) => {
+      await c('activity').insertOne({ username, kind, at, ip, ua, device, session });
+      return changes(1);
+    },
+    activityFor: async (username, before, limit) => (await c('activity').find({ username, at: { $lt: before } })
+      .sort({ at: -1, _id: -1 }).limit(limit).toArray()).map(activityRow),
+    activityAll: async (before, limit) => (await c('activity').find({ at: { $lt: before } })
+      .sort({ at: -1, _id: -1 }).limit(limit).toArray()).map(activityRow),
+    activityLast: async () => (await c('activity').aggregate([{ $group: {
+      _id: '$username', last: { $max: '$at' }, signin: { $max: { $cond: [{ $in: ['$kind', ['signin', 'signup']] }, '$at', 0] } },
+    } }]).toArray()).map((d) => ({ username: d._id, last: d.last, signin: d.signin })),
+    purgeActivity: async (cutoff) => changes((await c('activity').deleteMany({ at: { $lt: cutoff } })).deletedCount),
+    usersSeen: async () => (await users.find({}, { projection: { created: 1, last_seen: 1 } }).sort({ _id: 1 }).limit(10000).toArray())
+      .map((d) => ({ username: d._id, created: d.created, last_seen: d.last_seen ?? 0 })),
+    sessionCounts: async (now) => (await sessions.aggregate([{ $match: { expires: { $gt: now } } }, { $group: { _id: '$username', n: { $sum: 1 } } }]).toArray())
+      .map((d) => ({ username: d._id, n: d.n })),
     getConfig: (key) => config.findOne({ _id: key }),
     setConfig: async (key, value) => {
       await config.replaceOne({ _id: key }, { value }, { upsert: true });

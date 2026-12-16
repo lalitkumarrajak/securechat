@@ -7,6 +7,7 @@ import { send, sendTo, watch, isActive, refreshPresence, hooks } from './hub.js'
 import { canChat } from './friends.js';
 import { receiptsHidden } from './profiles.js';
 import { notifyMessage } from './push.js';
+import { noteOpen } from './activity.js';
 import { fanout, isGroupPeer, MAX_MEMBERS, memberNames, memberOf, notifyGroup } from './groups.js';
 
 // A row as a client sees it. Read receipts are masked if either side turned them off.
@@ -185,6 +186,7 @@ export const handlers = {
   // The tab became visible (on) or hidden (off).
   async act(ws, m) {
     ws.active = !!m.on;
+    noteOpen(ws); // came on screen: the admin's Activity page notes it (at most every half hour)
     await refreshPresence(ws.user);
     if (ws.active) await hooks.back?.(ws.user); // a game whose turn is theirs gives them time to play
   },

@@ -15,6 +15,7 @@ export const config = {
   mongoUri: process.env.MONGODB_URI,
   databaseUrl: process.env.DATABASE_URL,
   retentionDays: num(process.env.RETENTION_DAYS, 30),
+  activityDays: num(process.env.ACTIVITY_DAYS, 90), // how long the admin's Activity page keeps sign-ins and app opens
   sessionMs: 30 * 864e5,
   tlsCert: process.env.TLS_CERT,
   tlsKey: process.env.TLS_KEY,

@@ -26,6 +26,7 @@ import { routes as splitRoutes } from './split.js';
 import { moveDriveOut, tidyDrive, PUBLIC as DRIVE_PUBLIC, storage as driveStorage, routes as driveRoutes } from './drive.js';
 import { routes as reminderRoutes, startReminders } from './reminders.js';
 import { routes as adminRoutes } from './admin.js';
+import { noteOpen } from './activity.js';
 import { PUBLIC as GDRIVE_PUBLIC, routes as gdriveRoutes } from './gdriveBrowse.js';
 import { purgeStories, routes as storyRoutes } from './stories.js';
 import { handlers as callHandlers, onClose as callClosed, onConnect as callConnected, PUBLIC as CALL_PUBLIC, routes as callRoutes } from './calls.js';
@@ -43,6 +44,7 @@ async function cleanup() {
   await ctx.db.run('purgeHidden', cutoff);
   await ctx.db.run('purgeSessions', Date.now());
   await ctx.db.run('purgeSessionInfo');
+  await ctx.db.run('purgeActivity', Date.now() - config.activityDays * 864e5);
   await purgeGames();
   await purgeStories();
 }
@@ -131,6 +133,7 @@ wss.on('connection', (ws, req) => {
   ws.beat = Date.now();
   ws.watching = new Set();
   ws.ip = clientIp(req);
+  ws.ua = String(req.headers['user-agent'] || '').slice(0, 300);
   // Generous: on a weak phone signal the sign-in frame can take several seconds after the socket opens.
   const authTimer = setTimeout(() => ws.close(4000, 'auth timeout'), 30e3);
   // ws has no public per-socket limit; lowering its receiver's one refuses (1009) a big frame from
@@ -178,6 +181,7 @@ wss.on('connection', (ws, req) => {
       ws.beat = Date.now();
       if (m.ch === 1) enableParts(ws); // it reads big frames in pieces
       addSocket(ws);
+      noteOpen(ws);
       send(ws, { t: 'ok', u: user, av: await avatarVersion(user), ch: 1 });
       callConnected(ws);
       await refreshPresence(user);

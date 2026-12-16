@@ -8,6 +8,7 @@ import { clientIp, rateLimited, readJson, sendJson, sha256 } from './http.js';
 import { online, sendTo } from './hub.js';
 import { locate } from './geo.js';
 import { notify } from './push.js';
+import { logActivity } from './activity.js';
 import { checkCode, normEmail, sendCode, validEmail } from './mail.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -35,7 +36,8 @@ function deviceInfo(dev) {
 }
 const parseDevice = (json) => { try { return json ? JSON.parse(json) : null; } catch { return null; } };
 
-async function createSession(username, req, dev) {
+// A new sign-in; `kind` is what the admin's Activity page calls it ('signup' or 'signin').
+async function createSession(username, req, dev, kind) {
   const token = crypto.randomBytes(32).toString('base64url');
   const h = sha256(token);
   const now = Date.now();
@@ -44,6 +46,7 @@ async function createSession(username, req, dev) {
   const device = deviceInfo(dev);
   await ctx.db.run('insertSession', h, username, now + config.sessionMs);
   await ctx.db.run('insertSessionInfo', h, username, now, now, ua, ip, device);
+  logActivity(username, kind, { ip, ua, device, session: sessionId(h) });
   return { token, id: sessionId(h), ua, ip, device: parseDevice(device) };
 }
 
@@ -157,7 +160,7 @@ export const routes = {
       throw err;
     }
     if (!changes) return sendJson(res, 409, { error: await emailTaken(email) ? 'This email is already used by another account' : 'Username taken' });
-    sendJson(res, 200, { token: (await createSession(u, req, dev)).token });
+    sendJson(res, 200, { token: (await createSession(u, req, dev, 'signup')).token });
   },
 
   // Signing in with an email: which username to derive the password's keys with (see madeUpUser).
@@ -196,6 +199,7 @@ export const routes = {
       if (await emailTaken(email)) return sendJson(res, 409, { error: 'This email is already used by another account' });
       throw err;
     }
+    logActivity(me, 'email', { req });
     sendJson(res, 200, { email });
   },
 
@@ -210,14 +214,19 @@ export const routes = {
       return sendJson(res, 429, { error: 'Too many attempts, try again in 15 minutes' });
     }
     const user = await checkPassword(u, auth);
-    if (!user) return sendJson(res, 401, { error: 'Wrong username or password' });
-    const s = await createSession(u, req, dev);
+    if (!user) {
+      // A wrong password for an account that exists (made-up usernames aren't noted).
+      if (await ctx.db.get('getUser', u)) logActivity(u, 'signin_failed', { req });
+      return sendJson(res, 401, { error: 'Wrong username or password' });
+    }
+    const s = await createSession(u, req, dev, 'signin');
     sendJson(res, 200, { token: s.token, pub: user.pubkey, encPriv: user.enc_priv });
     alertSignIn(u, s).catch((err) => console.error('sign-in alert failed', err.message));
   },
 
   'POST /api/logout': async (req, res, me, token) => {
     await ctx.db.run('deleteSession', sha256(token));
+    logActivity(me, 'signout', { req, session: sessionId(sha256(token)) });
     sendJson(res, 200, { ok: true });
   },
 
@@ -233,7 +242,9 @@ export const routes = {
     const hash = sha256(token);
     setTimeout(async () => {
       const stillOpen = [...(online.get(user) || [])].some((ws) => ws.tokenHash === hash);
-      if (!stillOpen) await ctx.db.run('deleteSession', hash).catch((err) => console.error('closing sign-out failed', err.message));
+      if (stillOpen) return;
+      const { changes } = await ctx.db.run('deleteSession', hash).catch((err) => { console.error('closing sign-out failed', err.message); return {}; });
+      if (changes) logActivity(user, 'closed', { req, session: sessionId(hash) });
     }, config.closeGraceMs).unref();
   },
 
@@ -265,6 +276,7 @@ export const routes = {
     if (!row) return sendJson(res, 404, { error: 'Session not found' });
     await ctx.db.run('deleteSession', row.token_hash);
     for (const ws of online.get(me) || []) if (ws.tokenHash === row.token_hash) ws.close(4001, 'signed out');
+    logActivity(me, 'signout_device', { req, session: id });
     sendJson(res, 200, { ok: true });
   },
 
@@ -272,6 +284,7 @@ export const routes = {
     await ctx.db.run('deleteOtherSessions', me, sha256(token));
     await ctx.db.run('deleteSession', sha256(token));
     dropSockets(me, null);
+    logActivity(me, 'signout_all', { req, session: sessionId(sha256(token)) });
     sendJson(res, 200, { ok: true });
   },
 
@@ -286,6 +299,7 @@ export const routes = {
     await ctx.db.run('updateAuth', await hashAuth(newAuth, salt), salt, encPriv, me);
     await ctx.db.run('deleteOtherSessions', me, sha256(token));
     dropSockets(me, sha256(token));
+    logActivity(me, 'password', { req, session: sessionId(sha256(token)) });
     sendJson(res, 200, { ok: true });
   },
 };

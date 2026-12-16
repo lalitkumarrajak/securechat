@@ -3,12 +3,16 @@
 //
 // Storage: how much space the Google Drive (or R2, or the database) has and uses, how much each person
 // uses, and changing how much one person may use.
+// Activity: who is on Sanga now, when each person last signed in and used it, and each one's sign-ins,
+// sign-outs and app opens with where from (activity.js notes them).
 import { USER_RE } from './config.js';
 import { ctx } from './context.js';
 import { getProfile } from './profiles.js';
 import { rateLimited, readJson, sendJson } from './http.js';
 import { defaultLimit, driveQuotas, driveSetup, saveDefaultLimit, saveDriveQuotas, saveTotalLimit, totalLimit } from './drive.js';
 import { isAdmin } from './isAdmin.js';
+import { isActive, online } from './hub.js';
+import { locate } from './geo.js';
 
 /** Answers 403 and returns false unless `me` is the admin. */
 async function admin(res, me) {
@@ -27,6 +31,10 @@ async function driveSpace() {
   try { return await driveSetup.gd.quota(); }
   catch (e) { console.error('admin: Google Drive space', e.message); return { error: true }; }
 }
+
+const PAGE = 100; // activity entries per page
+const parseJson = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+const nameOf = async (u) => (await getProfile(u).catch(() => null))?.name || '';
 
 export const routes = {
   // Whether you're the admin (apps ask, to show admin-only parts; every admin route checks again).
@@ -104,5 +112,50 @@ export const routes = {
     await saveTotalLimit(max === null ? null : Math.round(max * ratio));
     console.log(`admin: ${me} set Drive's total space to ${max === null ? 'the default' : `${max} bytes`}`);
     sendJson(res, 200, {});
+  },
+
+  // Everyone, those on Sanga now first, then whoever was last active: when they joined, last signed in
+  // and were last active, and on how many devices they're signed in.
+  'GET /api/admin/people': async (req, res, me) => {
+    if (!(await admin(res, me))) return;
+    if (rateLimited('admin-activity:' + me, 60, 60e3)) return sendJson(res, 429, { error: 'Slow down' });
+    const now = Date.now();
+    const [users, last, counts] = await Promise.all([ctx.db.all('usersSeen'), ctx.db.all('activityLast'), ctx.db.all('sessionCounts', now)]);
+    const acts = new Map(last.map((r) => [r.username, r]));
+    const devices = new Map(counts.map((r) => [r.username, Number(r.n)]));
+    const people = users.map(({ username: u, created, last_seen: seen }) => {
+      const on = isActive(u), a = acts.get(u);
+      return {
+        u, created: Number(created) || 0, online: on, connected: online.has(u),
+        lastActive: on ? now : Math.max(Number(seen) || 0, Number(a?.last) || 0),
+        lastSignin: Number(a?.signin) || 0, devices: devices.get(u) ?? 0,
+      };
+    }).sort((a, b) => Number(b.online) - Number(a.online) || b.lastActive - a.lastActive || a.u.localeCompare(b.u))
+      .slice(0, MAX_USERS_SHOWN);
+    await Promise.all(people.map(async (p) => { p.name = await nameOf(p.u); }));
+    sendJson(res, 200, { people, total: users.length, online: people.filter((p) => p.online).length, now });
+  },
+
+  // What happened, newest first: one person's (?u=) or everyone's, a page at a time (?before= the last
+  // page's `next`). Each with the device and the place its IP address is near.
+  'GET /api/admin/activity': async (req, res, me, _token, url) => {
+    if (!(await admin(res, me))) return;
+    if (rateLimited('admin-activity:' + me, 60, 60e3)) return sendJson(res, 429, { error: 'Slow down' });
+    const u = url.searchParams.get('u');
+    const b = Number(url.searchParams.get('before'));
+    const before = Number.isSafeInteger(b) && b > 0 ? b : Number.MAX_SAFE_INTEGER;
+    if (u !== null && !USER_RE.test(u)) return sendJson(res, 400, { error: 'No such user' });
+    const rows = u !== null ? await ctx.db.all('activityFor', u, before, PAGE) : await ctx.db.all('activityAll', before, PAGE);
+    const ips = [...new Set(rows.map((r) => r.ip).filter(Boolean))];
+    const users = [...new Set(rows.map((r) => r.username))];
+    const [places, names] = await Promise.all([
+      Promise.all(ips.map(locate)).then((l) => new Map(ips.map((ip, i) => [ip, l[i]]))),
+      Promise.all(users.map(nameOf)).then((n) => Object.fromEntries(users.map((x, i) => [x, n[i]]))),
+    ]);
+    const items = rows.map((r) => ({
+      id: String(r.id), u: r.username, kind: r.kind, at: Number(r.at), ip: r.ip || '', ua: r.ua || '',
+      device: parseJson(r.device), session: r.session || '', loc: places.get(r.ip) ?? null,
+    }));
+    sendJson(res, 200, { items, names, next: items.length === PAGE ? items.at(-1).at : null });
   },
 };

@@ -8,6 +8,7 @@ import { AccountsPage } from './accounts/AccountsPage';
 import { PasswordsPage } from './passwords/PasswordsPage';
 import { DrivePage } from './drive/DrivePage';
 import { StoragePage } from './admin/StoragePage';
+import { ActivityPage } from './admin/ActivityPage';
 import { ProfilePage } from './profile/ProfilePage';
 import { useApp } from '../state/app';
 import { MorePage } from './nav/MorePage';
@@ -35,6 +36,7 @@ export function Main() {
       {section === 'passwords' && <PasswordsPage />}
       {section === 'drive' && <DrivePage />}
       {section === 'storage' && <StoragePage />}
+      {section === 'activity' && <ActivityPage />}
       {section === 'profile' && <ProfilePage />}
       {section === 'more' && <MorePage />}
       {section === 'games' && <Suspense fallback={<GamesSkeleton />}><GamesHub /></Suspense>}

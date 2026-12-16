@@ -1,7 +1,7 @@
 // The More tab: Sanga's apps that don't have a tab of their own along the bottom, as big tiles in their
 // own colours (the landing page's). Each opens with a Back button that returns here; More stays lit.
 import type { ReactNode } from 'react';
-import { ArrowRight, Database, Gamepad2, HardDrive, KeyRound, Landmark, NotebookPen } from 'lucide-react';
+import { Activity, ArrowRight, Database, Gamepad2, HardDrive, KeyRound, Landmark, NotebookPen } from 'lucide-react';
 import { go } from '../../lib/nav';
 import { setApp, useApp } from '../../state/app';
 import { AppTabs, useGamesDue } from './AppTabs';
@@ -41,6 +41,7 @@ export function MorePage() {
           {tile(t('Passwords'), t('Logins to copy or open in a tap'), <KeyRound />, 'linear-gradient(140deg, #10b981, #065f46)', () => go('passwords'))}
           {tile(t('Drive'), t('Your files and folders, with previews'), <HardDrive />, 'linear-gradient(140deg, #6366f1, #312e81)', () => go('drive'))}
           {admin && tile(t('Storage'), t('Drive space for everyone'), <Database />, 'linear-gradient(140deg, #64748b, #1e293b)', () => go('storage'))}
+          {admin && tile(t('Activity'), t('Who signed in, and when'), <Activity />, 'linear-gradient(140deg, #14b8a6, #134e4a)', () => go('activity'))}
         </ul>
       </div>
       <AppTabs />
